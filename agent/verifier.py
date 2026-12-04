@@ -113,8 +113,8 @@ def text_matches(want, text, min_ratio: float = 0.85) -> bool:
     """want 是否出现在 text 中：去掉空白和标点后包含即可；want ≥ 6 个字时容忍 OCR 错 1~2 个字（局部相似度 ≥ min_ratio）。
     只在单个元素内匹配，不把相邻元素拼起来（否则“当前聊天：张三”+ 输入框里的“消息”会拼成假的“张三：消息”）"""
     import difflib
-    from agent.grounding import normalize_text
-    w, t = normalize_text(want), normalize_text(text)
+    from agent.grounding import fold_confusables, normalize_text
+    w, t = fold_confusables(normalize_text(want)), fold_confusables(normalize_text(text))
     if not w or not t:
         return False
     if w in t:
@@ -125,6 +125,49 @@ def text_matches(want, text, min_ratio: float = 0.85) -> bool:
     for i in range(0, max(1, len(t) - len(w) + 1)):
         best = max(best, difflib.SequenceMatcher(None, w, t[i:i + len(w)]).ratio())
     return best >= min_ratio
+
+
+def line_texts(elements, gap_ratio: float = 2.0) -> List[str]:
+    """把同一行、水平间距不大的相邻 OCR 元素拼成整行文字（只返回由 ≥2 个元素拼成的行）。
+    EasyOCR 常在全角冒号处把一行拆开：“我 → 张三：天气已查好” → [“>张三”, “天气已查好”]（2026-12-04 真机 C3）。
+    只拼同一行，不跨行，所以“当前聊天：张三”（标题行）不会和输入框里的文字拼在一起。"""
+    items = []
+    for e in elements or []:
+        b = e.get("bbox") if isinstance(e, dict) else None
+        if not b or len(b) != 4 or not str(e.get("text", "")).strip():
+            continue
+        items.append((list(map(float, b)), str(e["text"])))
+    items.sort(key=lambda it: ((it[0][1] + it[0][3]) / 2, it[0][0]))
+    lines: List[List[tuple]] = []
+    for b, t in items:
+        h = max(1.0, b[3] - b[1])
+        placed = False
+        for line in lines:
+            lb = line[-1][0]
+            lh = max(1.0, lb[3] - lb[1])
+            inter = min(b[3], lb[3]) - max(b[1], lb[1])
+            if inter >= 0.5 * min(h, lh):
+                line.append((b, t))
+                placed = True
+                break
+        if not placed:
+            lines.append([(b, t)])
+    out = []
+    for line in lines:
+        line.sort(key=lambda it: it[0][0])
+        seg = [line[0]]
+        for b, t in line[1:]:
+            pb = seg[-1][0]
+            h = max(pb[3] - pb[1], b[3] - b[1], 1.0)
+            if b[0] - pb[2] <= gap_ratio * h:
+                seg.append((b, t))
+            else:
+                if len(seg) > 1:
+                    out.append("".join(x[1] for x in seg))
+                seg = [(b, t)]
+        if len(seg) > 1:
+            out.append("".join(x[1] for x in seg))
+    return out
 
 
 @dataclass

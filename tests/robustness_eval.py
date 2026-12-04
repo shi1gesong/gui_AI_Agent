@@ -2,7 +2,7 @@
 第6周鲁棒性评测：在带故障注入的模拟桌面（tests/fault_desktop.py）上对比 v1.0 与 v2.0
 
   任务：第4周 5 个基础任务 T1~T5 + 第6周复杂任务 C1~C4（共 9 个）
-  故障：none + 11 种（见 fault_desktop.FAULTS）
+  故障：none + 15 种（见 fault_desktop.FAULTS）
   种子：每个 (任务, 故障) 跑 seeds 次（OCR 随机故障用不同随机数）
   v1 与 v2 用同一个模拟桌面、同一个规则决策、同一份子任务（v1 直接使用 v2 拆解出的子任务，只比较执行阶段的容错）
 

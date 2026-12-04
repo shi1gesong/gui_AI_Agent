@@ -39,7 +39,7 @@ try:
     from .monitor import TaskMonitor
     from .planner import HybridPlanner, RulePlanner
     from .recovery import CircuitBreaker, RetryPolicy, WindowGuard, classify_error, recovery_actions
-    from .verifier import EFFECT_REQUIRED, EffectVerifier, check_postconditions
+    from .verifier import EFFECT_REQUIRED, EffectVerifier, check_postconditions, line_texts
 except ImportError:  # agent/ 在 sys.path 上时
     from action_validator import fallback_action
     from decomposer import Decomposer, Goal, TaskGraph
@@ -47,7 +47,7 @@ except ImportError:  # agent/ 在 sys.path 上时
     from monitor import TaskMonitor
     from planner import HybridPlanner, RulePlanner
     from recovery import CircuitBreaker, RetryPolicy, WindowGuard, classify_error, recovery_actions
-    from verifier import EFFECT_REQUIRED, EffectVerifier, check_postconditions
+    from verifier import EFFECT_REQUIRED, EffectVerifier, check_postconditions, line_texts
 
 # 这些动作本身会改变窗口（打开/关闭/切换），执行前不要求目标程序在前台
 _WINDOW_CHANGING = ("open_app", "close_app", "switch_app", "wait", "done")
@@ -114,7 +114,10 @@ class GUIAgentV2(GUIAgent):
         ocr = getattr(self.perceiver, "ocr", None)
         if ocr is None or type(ocr).__name__ == "NullOCR":
             return None
-        return lambda: self.perceiver.perceive().texts()
+        def texts():
+            obs = self.perceiver.perceive()
+            return list(obs.texts()) + line_texts(obs.elements)   # 单个元素 + 同一行拼起来的整行
+        return texts
 
     def _degrade(self, component: str, reason: str):
         if self.degraded:

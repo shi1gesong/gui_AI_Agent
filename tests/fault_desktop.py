@@ -24,6 +24,9 @@
      超出 v2 能力范围的两种（用来如实标出边界）：
        slow_load_long   联系人 15 秒后才出现（超过重试退避总时长）
        ocr_blind        “发送”按钮只有图标没有文字，OCR 永远识别不到
+     2026-12-04 Windows 真机发现、补进评测的两种（v2 修复后应能通过）：
+       ocr_lookalike    OCR 稳定地把形近字认错：“王”→“壬”、“已”→“己”（真机 C4“王五”→“壬五”）
+       ocr_split_line   聊天记录一行在全角冒号处被拆成两个元素：“我 → 张三”“天气已查好”（真机 C3）
 """
 import json
 import random
@@ -39,7 +42,9 @@ CONTACTS = ["张三", "李四", "王五", "文件传输助手"]
 POPUP_TITLE, POPUP_TEXT = "系统通知", "网络连接已恢复"
 EXPLORER_TITLE = "文档 - 文件资源管理器"
 FAULTS = ("none", "slow_load", "popup_on_select", "popup_timed", "lost_click", "ocr_flaky", "ocr_typo",
-          "focus_steal", "screenshot_fail", "slow_window", "dpi_change", "llm_down", "slow_load_long", "ocr_blind")
+          "focus_steal", "screenshot_fail", "slow_window", "dpi_change", "llm_down", "slow_load_long", "ocr_blind",
+          "ocr_lookalike", "ocr_split_line")
+LOOKALIKE = str.maketrans({"王": "壬", "已": "己"})
 TYPO_CHARS = "口日目王十土工干士大"
 
 
@@ -259,8 +264,17 @@ class FaultyDesktop:
             if "ocr_typo" in self.faults and len(t) >= 2 and self.rng.random() < self.p["ocr_typo"]:
                 i = self.rng.randrange(len(t))
                 t = t[:i] + self.rng.choice(TYPO_CHARS) + t[i + 1:]
-            out.append({"text": t, "bbox": [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1],
-                        "confidence": 0.93})
+            if "ocr_lookalike" in self.faults:
+                t = t.translate(LOOKALIKE)
+            box = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+            if "ocr_split_line" in self.faults and t.startswith("我 → ") and "：" in t:
+                head, tail = t.split("：", 1)
+                cut = box[0] + int((box[2] - box[0]) * (len(head) + 1) / max(1, len(t)))
+                out.append({"text": head, "bbox": [box[0], box[1], max(box[0] + 1, cut - 4), box[3]],
+                            "confidence": 0.9})
+                out.append({"text": tail, "bbox": [cut, box[1], box[2], box[3]], "confidence": 0.9})
+                continue
+            out.append({"text": t, "bbox": box, "confidence": 0.93})
         return out
 
     def logical_size(self):

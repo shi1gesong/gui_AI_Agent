@@ -25,11 +25,11 @@ from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Tuple
 
 try:
-    from agent.grounding import normalize_text
+    from agent.grounding import fold_confusables, normalize_text
 except ImportError:  # pragma: no cover
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from agent.grounding import normalize_text
+    from agent.grounding import fold_confusables, normalize_text
 
 from perception.screen_parser import Observation, ScreenPerceiver, filter_by_region
 
@@ -94,14 +94,20 @@ def _one_sub(a: str, b: str) -> bool:
 
 
 def correct_text(text: str, lexicon: Iterable[str]) -> Optional[str]:
-    """长度 ≥ 3、与词表某词只差 1 个字时返回该词；否则 None"""
+    """与词表某词只差形近字（“壬五”→“王五”，任意长度）或长度 ≥ 3 且只差 1 个字时返回该词；否则 None"""
     t = normalize_text(text)
+    if not t:
+        return None
+    words = [(w, normalize_text(w)) for w in lexicon]
+    if any(t == nw for _, nw in words):
+        return None
+    ft = fold_confusables(t)
+    for w, nw in words:
+        if nw and ft == fold_confusables(nw):
+            return w
     if len(t) < 3:
         return None
-    for w in lexicon:
-        nw = normalize_text(w)
-        if t == nw:
-            return None
+    for w, nw in words:
         if _one_sub(t, nw):
             return w
     return None

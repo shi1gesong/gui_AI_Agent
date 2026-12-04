@@ -289,3 +289,48 @@ def test_real_easyocr_roi_faster_than_full_screen(desktop):
     assert "张三" in texts2 and "发送" in texts2
     assert t2 < t1 and t3 < 0.2 * t1
     assert len(o2.elements) <= len(o1.elements)
+
+
+# ---------------- 2026-12-04 真机问题复现：真实 EasyOCR + v2 完整感知（ROI/缓存/增量/控件检测） ----------------
+def build_v2_real_ocr(desktop):
+    from agent.agent_v2 import GUIAgentV2
+    from agent.decomposer import Decomposer
+    from agent.executor import ControllerExecutor
+    from agent.planner import RulePlanner
+    from control.app_manager import AppManager
+    from control.mouse_keyboard import MouseKeyboardController
+    from perception.ocr_detector import OCRDetector
+    from perception.perceiver_v2 import PerceiverV2
+    from perception.screenshot import ScreenCapture
+    x, y, w, h = GEOM
+    ctl = MouseKeyboardController()
+    apps = AppManager(spawn=desktop["spawn"], windows=None, controller=ctl, mock_chat_log=str(desktop["log"]),
+                      search_paths=[], sleep=time.sleep)
+    p = PerceiverV2(capture=ScreenCapture(save_dir=str(desktop["tmp"] / "shots")), ocr=OCRDetector(engine="easyocr"),
+                    region_fn=lambda: {"include": [x, y, x + w, y + h], "exclude": []})
+    return GUIAgentV2(p, ControllerExecutor(ctl, app_manager=apps, settle_sec=0.3),
+                      decomposer=Decomposer(RulePlanner(open_wait=1)), act_mode="rule", app_manager=apps,
+                      trace_dir=str(desktop["tmp"] / "trace_real"), log=print, settle_sec=0.3, post_wait=0.5)
+
+
+@pytest.mark.functional
+@pytest.mark.ocr_real
+def test_real_ocr_v2_contact_wangwu(desktop):
+    """真机 C4：EasyOCR 把“王五”认成“壬五”——形近字匹配后应能点中并发送"""
+    pytest.importorskip("easyocr")
+    agent = build_v2_real_ocr(desktop)
+    r = agent.run("给王五发送消息：计算器已打开")
+    assert [(m["to"], m["text"]) for m in sent(desktop["log"])] == [("王五", "计算器已打开")], \
+        [(s["subtask"], s.get("error")) for s in r["steps"]]
+    assert r["success"], [g.get("post") for g in r["goals"]]
+
+
+@pytest.mark.functional
+@pytest.mark.ocr_real
+def test_real_ocr_v2_postcondition_split_line(desktop):
+    """真机 C3：聊天记录一行被 OCR 在冒号处拆成两段——完成检查应按整行匹配，不再误判失败"""
+    pytest.importorskip("easyocr")
+    agent = build_v2_real_ocr(desktop)
+    r = agent.run("给张三发送消息：天气已查好")
+    assert [(m["to"], m["text"]) for m in sent(desktop["log"])] == [("张三", "天气已查好")]
+    assert r["success"], [g.get("post") for g in r["goals"]]
