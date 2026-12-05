@@ -14,6 +14,9 @@
      长度 ≥ 3 且只错 1 个字的识别结果改成词表里的词（原文保留在 raw_text）
   6. 控件检测（perception/ui_detector.py）：找出输入框 / 按钮，给标签文字关联 input_bbox
   7. 可选预处理：灰度 + 自动对比度、小区域放大（preprocess="contrast" / "upscale"）
+  8. 第7周：高缩放屏幕缩小后再识别（ocr_downscale）。150%/200% 缩放时文字已经是 100% 的 1.5/2 倍大，
+     OCR 耗时随像素面积增长（Xvfb 实测窗口 OCR：100% 2.1 秒 → 150% 4.3 秒 → 200% 7.4 秒），
+     按缩放比例缩回 100% 等效大小再识别，坐标再按比例放回
 
 每次感知在 Observation.extra 中记录 timing（capture/ocr/post/widgets/total 秒）、cache（hit/incremental/miss/full）、
 roi（截图像素坐标）、ocr_area_ratio（实际送进 OCR 的像素占整屏比例）。
@@ -135,7 +138,8 @@ class PerceiverV2(ScreenPerceiver):
                  roi: bool = True, cache: bool = True, cache_size: int = 8, incremental: bool = True,
                  incr_max_ratio: float = 0.35, full_every: int = 5, merge: bool = True,
                  lexicon: Optional[Iterable[str]] = None, widgets: bool = True, preprocess: Optional[str] = None,
-                 save_frames: bool = True, clock: Callable[[], float] = time.perf_counter):
+                 save_frames: bool = True, clock: Callable[[], float] = time.perf_counter,
+                 ocr_downscale="auto", downscale_min: float = 1.2):
         super().__init__(capture=capture, ocr=ocr, min_confidence=min_confidence, monitor_index=monitor_index,
                          logical_size_fn=logical_size_fn, offset=offset, max_elements=max_elements, region_fn=region_fn)
         self.roi, self.use_cache, self.incremental = roi, cache, incremental
@@ -145,6 +149,9 @@ class PerceiverV2(ScreenPerceiver):
         self.extra_words: List[str] = []
         self.low_confidence: Optional[float] = 0.1   # 低于 min_confidence、高于它的文字只给完成检查用（None 关闭）
         self.save_frames = save_frames
+        # ocr_downscale："auto" = 屏幕缩放 ≥ downscale_min 时按缩放比例缩小再 OCR；数字 = 固定缩放系数 (0,1]；None = 关闭
+        self.ocr_downscale, self.downscale_min = ocr_downscale, downscale_min
+        self._down = 1.0
         self.focus_keywords: List[str] = []   # 当前要操作的程序（由 Agent 设置）：前台不是它时不裁剪
         self.clock = clock
         self._cache: "OrderedDict[str, List[dict]]" = OrderedDict()
@@ -152,6 +159,22 @@ class PerceiverV2(ScreenPerceiver):
         self._incr_count = 0
         self.last_image = None
         self.stats = {"calls": 0, "hit": 0, "incremental": 0, "full": 0, "ocr_pixels": 0, "screen_pixels": 0}
+
+    def downscale_factor(self, scale) -> float:
+        """OCR 前的缩小系数（1.0 = 不缩小）"""
+        d = self.ocr_downscale
+        if d is None or d is False:
+            return 1.0
+        if d == "auto":
+            try:
+                s = min(float(scale[0]), float(scale[1]))
+            except (TypeError, ValueError, IndexError):
+                return 1.0
+            return 1.0 / s if s >= self.downscale_min else 1.0
+        d = float(d)
+        if not 0 < d <= 1:
+            raise ValueError(f"ocr_downscale 应在 (0, 1] 之间，收到 {d}")
+        return d
 
     # ---- 词表 ----
     def add_words(self, words: Iterable[str]):
@@ -176,6 +199,11 @@ class PerceiverV2(ScreenPerceiver):
     def _ocr_region(self, img, rect, tag: str) -> List[dict]:
         crop = img.crop(tuple(rect)) if rect != [0, 0, img.width, img.height] else img
         crop, f = _preprocess(crop, self.preprocess)
+        d = self._down
+        if d < 1.0 and f == 1.0 and min(crop.size) * d >= 32:
+            from PIL import Image
+            crop = crop.resize((max(1, round(crop.width * d)), max(1, round(crop.height * d))), Image.LANCZOS)
+            f = d
         save_dir = Path(getattr(self.capture, "save_dir", "."))
         save_dir.mkdir(parents=True, exist_ok=True)
         path = save_dir / f"_ocr_{tag}.png"   # 每次覆盖同一个文件，不堆积
@@ -256,6 +284,7 @@ class PerceiverV2(ScreenPerceiver):
             img.save(shot)
         logical = tuple(self.logical_size_fn())
         scale = self.compute_scale(img.size, logical)
+        self._down = self.downscale_factor(scale)
         extra = {}
         region = {}
         if self.region_fn is not None:

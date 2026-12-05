@@ -73,6 +73,16 @@ GUI_AGENT_REAL_OCR=1 pytest tests/gui/test_xvfb_week6.py -k easyocr -s      # �
 set GUI_AGENT_REAL_DEVICE=1
 pytest tests/real/test_real_week6.py -m real_device -v -s
 
+# 13) 第7周：20 任务测试集、模拟评测、指令改写、高缩放先缩小再识别（mock，几分钟）
+pytest tests/unit/test_w7_*.py
+pytest tests/gui/test_xvfb_week7.py                                         # Xvfb 真实窗口上的 W09/W10/W11/W15/W20
+python tests/benchmark_eval.py                                              # 1440 次模拟评测（约 12 分钟）
+python tests/xvfb_resolution_eval.py                                        # 7 种分辨率/缩放 × 真实 EasyOCR（约 25 分钟）
+
+# 14) 第7周：Windows 真机代表任务
+set GUI_AGENT_REAL_DEVICE=1
+pytest tests/real/test_real_week7.py -m real_device -v -s
+
 # 导出每个用例的结果为 CSV
 GUI_AGENT_RESULTS_CSV=results.csv pytest
 ```

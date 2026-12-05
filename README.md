@@ -13,12 +13,22 @@ gui_AI_Agent/
 │                        #        混合规划(planner.py)、端到端闭环(gui_agent.py)、命令行(cli.py)、基础任务(basic_tasks.py)
 │                        #        第6周 v2.0：任务分解(decomposer.py)、错误分类与重试(recovery.py)、效果校验(verifier.py)、
 │                        #        实时监控(monitor.py)、v2 闭环(agent_v2.py)、复杂任务(complex_tasks.py)
+│                        #        第7周：20 任务全面评估 + 指令改写测试(eval_tasks.py)
 ├── apps/mock_chat.py    # 模拟聊天程序（“发送消息”任务的测试目标）
 ├── data/                # 公开数据集预处理
 ├── finetune/            # 第5周：Qwen2-VL LoRA 微调（数据集、训练、推理、评测、HTTP 服务）
 ├── scripts/             # run_week5_wsl.sh：WSL2 一键 数据 → 基线 → 训练 → 评测 → 对比
 ├── tests/               # 1278 个测试用例（mock / Xvfb 虚拟屏幕 / Windows 真机 / 真实 LLM / 真实 OCR / 微型模型 / GPU）
 └── report/              # 各周实验报告与测试报告
+```
+
+## 第7周：系统全面评估
+
+```bat
+python -m agent.eval_tasks --paraphrase              :: 指令改写测试（不动鼠标）
+python -m agent.eval_tasks --no-llm --repeat 3       :: 20 个任务真机评测（L1/L2/L3）
+python tests\benchmark_eval.py                       :: 模拟桌面 1440 次评测（不动鼠标）
+python report\week7_charts.py                        :: 生成性能分析图表
 ```
 
 ## 快速开始（第6周 v2.0，默认引擎）
@@ -57,6 +67,7 @@ python -m agent.basic_tasks --repeat 3                 :: 5 个基础任务批�
 | 第4周 | 端到端 GUI 智能体 v1.0：闭环、CLI、5 个基础任务、469 个新用例 | [report/week4_README.md](report/week4_README.md)、[测试报告](report/week4_基础任务测试报告.md) |
 | 第5周 | Qwen2-VL-2B LoRA 微调、提示词对比、`--act vlm` 接入闭环、285 个新用例 | [report/week5_README.md](report/week5_README.md)、[对比报告](report/week5_微调效果对比报告.md) |
 | 第6周 | 系统 v2.0：复杂任务分解、错误分类+自动重试、效果校验、感知加速、实时监控、1980 次故障注入评测（v1 vs v2）、Windows 真机 C1~C6 | [report/week6_README.md](report/week6_README.md)、[鲁棒性测试报告](report/week6_鲁棒性测试报告.md) |
+| 第7周 | 20 任务测试集（三档难度）、1440 次模拟评测、7 种分辨率/缩放真实 OCR 实验、指令改写泛化测试、与 UI-TARS / Claude Computer Use 对比 | [report/week7_README.md](report/week7_README.md)、[系统全面评估报告](report/week7_系统全面评估报告.md) |
 
 ## 技术栈
 
