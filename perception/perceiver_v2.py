@@ -144,6 +144,7 @@ class PerceiverV2(ScreenPerceiver):
         self.lexicon = list(UI_LEXICON if lexicon is None else lexicon)
         self.extra_words: List[str] = []
         self.save_frames = save_frames
+        self.focus_keywords: List[str] = []   # 当前要操作的程序（由 Agent 设置）：前台不是它时不裁剪
         self.clock = clock
         self._cache: "OrderedDict[str, List[dict]]" = OrderedDict()
         self._prev = None          # (crop_rect, crop_image, raw_px)
@@ -258,9 +259,17 @@ class PerceiverV2(ScreenPerceiver):
         region = {}
         if self.region_fn is not None:
             try:
-                region = self.region_fn() or {}
+                if self.focus_keywords:
+                    try:
+                        region = self.region_fn(prefer=list(self.focus_keywords)) or {}
+                    except TypeError:     # 旧的 region_fn 不支持 prefer
+                        region = self.region_fn() or {}
+                else:
+                    region = self.region_fn() or {}
             except Exception as e:
                 extra["region_error"] = f"{type(e).__name__}: {e}"
+        if region.get("title"):
+            extra["roi_window"] = region["title"]
         timing["capture"] = round(self.clock() - t0, 4)
 
         t1 = self.clock()
@@ -283,7 +292,8 @@ class PerceiverV2(ScreenPerceiver):
                 corrected += 1
         if region:
             before = len(elements)
-            elements = filter_by_region(elements, region.get("include"), region.get("exclude") or [])
+            elements = filter_by_region(elements, region.get("include") if self.roi else None,
+                                        region.get("exclude") or [])
             extra.update(region={"include": region.get("include"), "exclude": region.get("exclude") or []},
                          filtered_out=before - len(elements))
         timing["post"] = round(self.clock() - t2, 4)

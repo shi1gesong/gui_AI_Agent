@@ -87,6 +87,8 @@ def test_real_perception_roi_and_cache_faster(real6):
     agent, comp, ctx, tasks, out = real6
     ctx.apps.open("模拟聊天")
     time.sleep(2)
+    ctx.apps.activate("模拟聊天")      # 确保在前台（v2 只在前台是模拟聊天时才裁剪）
+    time.sleep(0.5)
     try:
         v2 = agent.perceiver
         v1 = ScreenPerceiver(capture=comp["capture"], ocr=v2.ocr)
@@ -95,6 +97,7 @@ def test_real_perception_roi_and_cache_faster(real6):
         v1.perceive()
         t1 = time.perf_counter() - t
         v2.reset_cache()
+        v2.focus_keywords = ["模拟聊天"]
         t = time.perf_counter()
         o2 = v2.perceive()
         t2 = time.perf_counter() - t
@@ -102,7 +105,7 @@ def test_real_perception_roi_and_cache_faster(real6):
         v2.perceive()
         t3 = time.perf_counter() - t
         print(f"\nv1 全屏 {t1:.2f}s  v2 前台窗口 {t2:.2f}s  v2 缓存 {t3:.3f}s")
-        assert any(e["text"] == "发送" for e in o2.elements)
+        assert any(e["text"] == "发送" for e in o2.elements), o2.summary()
         assert t2 < t1 and t3 < t1 * 0.3
     finally:
         ctx.apps.close("模拟聊天")

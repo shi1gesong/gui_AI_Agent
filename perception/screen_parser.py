@@ -49,6 +49,7 @@ class Observation:
                 **({"filtered_out": self.extra["filtered_out"]} if "filtered_out" in self.extra else {}),
                 **({"cache": self.extra["cache"], "ocr_area_ratio": self.extra.get("ocr_area_ratio")}
                    if "cache" in self.extra else {}),
+                **({"roi_window": self.extra["roi_window"]} if self.extra.get("roi_window") else {}),
                 "image_size": list(self.image_size), "logical_size": list(self.logical_size),
                 "scale": [round(self.scale[0], 4), round(self.scale[1], 4)], "sec": round(self.elapsed_sec, 2)}
 

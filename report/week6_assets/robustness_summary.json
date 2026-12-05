@@ -7,10 +7,10 @@
   "false_success": 0
  },
  "v1|ALL": {
-  "n": 720,
-  "ok": 495,
-  "retries": 197,
-  "virtual": 2749.199999999996,
+  "n": 810,
+  "ok": 565,
+  "retries": 217,
+  "virtual": 3094.199999999994,
   "false_success": 20
  },
  "v2|none": {
@@ -21,10 +21,10 @@
   "false_success": 0
  },
  "v2|ALL": {
-  "n": 720,
-  "ok": 679,
-  "retries": 299,
-  "virtual": 3296.199999999994,
+  "n": 810,
+  "ok": 769,
+  "retries": 290,
+  "virtual": 3689.999999999993,
   "false_success": 0
  },
  "v1|slow_load": {
@@ -92,9 +92,9 @@
  },
  "v2|ocr_flaky": {
   "n": 45,
-  "ok": 45,
-  "retries": 40,
-  "virtual": 228.00000000000003,
+  "ok": 44,
+  "retries": 33,
+  "virtual": 215.00000000000003,
   "false_success": 0
  },
  "v1|ocr_typo": {
@@ -106,9 +106,9 @@
  },
  "v2|ocr_typo": {
   "n": 45,
-  "ok": 44,
-  "retries": 14,
-  "virtual": 195.70000000000005,
+  "ok": 45,
+  "retries": 12,
+  "virtual": 196.50000000000003,
   "false_success": 0
  },
  "v1|focus_steal": {
@@ -235,6 +235,34 @@
   "ok": 45,
   "retries": 0,
   "virtual": 188.00000000000003,
+  "false_success": 0
+ },
+ "v1|focus_lock": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 179.99999999999997,
+  "false_success": 0
+ },
+ "v2|focus_lock": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 198.00000000000003,
+  "false_success": 0
+ },
+ "v1|foreground_other": {
+  "n": 45,
+  "ok": 25,
+  "retries": 20,
+  "virtual": 165.0,
+  "false_success": 0
+ },
+ "v2|foreground_other": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 208.00000000000003,
   "false_success": 0
  }
 }

@@ -216,6 +216,10 @@ class GUIAgentV2(GUIAgent):
         planned = fallback_action(subtask, [])
         planned_type = (planned or {}).get("action_type")
         saved_pre = getattr(self.perceiver, "preprocess", None)
+        saved_roi = getattr(self.perceiver, "roi", None)
+        if hasattr(self.perceiver, "focus_keywords"):
+            # 只在目标程序是前台窗口时才裁剪识别区域；打开/切换程序这类子任务不限制
+            self.perceiver.focus_keywords = list(goal.app_keywords) if (goal and goal.app_keywords) else []
         last_cls = None
         while True:
             total += 1
@@ -227,6 +231,12 @@ class GUIAgentV2(GUIAgent):
                     and hasattr(self.perceiver, "preprocess")):
                 self.perceiver.preprocess = self.retry_preprocess
                 rec["preprocess"] = self.retry_preprocess
+            # 第2次及以后仍找不到目标：不再只识别前台窗口，改为识别全屏（前台窗口判断错时也能找到）
+            if (last_cls == "target_not_found" and counts["target_not_found"] >= 1 and saved_roi
+                    and getattr(self.perceiver, "roi", None)):
+                self.perceiver.roi = False
+                rec["roi"] = "off"
+                self._ev("recover", action="full_screen", result="改为识别全屏", error_class="target_not_found")
             # 执行前检查：弹窗 / 前台窗口
             kws = goal.app_keywords if (goal and planned_type not in _WINDOW_CHANGING) else None
             if kws and self.apps is not None and not self.apps.find_windows(kws):
@@ -266,6 +276,11 @@ class GUIAgentV2(GUIAgent):
                 err_msg = result.get("error")
                 if action.get("_invalid") and action.get("_reasons"):
                     err_msg = "动作未通过校验：" + "；".join(map(str, action["_reasons"]))[:200]
+                    o = (rec.get("observations") or [{}])[-1]
+                    if isinstance(o, dict) and o.get("roi_window"):
+                        err_msg += f"（只识别了前台窗口「{o['roi_window']}」，{o.get('elements')} 个元素）"
+                    elif isinstance(o, dict) and "elements" in o:
+                        err_msg += f"（识别全屏，{o.get('elements')} 个元素）"
                 rec.update(ok=ok, error=err_msg, detail=result.get("detail"))
                 self._ev("execute", sec=round(self.clock() - te, 4), ok=ok, action=_describe_action(clean),
                          error=result.get("error"))
@@ -314,6 +329,8 @@ class GUIAgentV2(GUIAgent):
             self._recover(cls, goal, delay, rec)
         if hasattr(self.perceiver, "preprocess"):
             self.perceiver.preprocess = saved_pre
+        if saved_roi is not None and hasattr(self.perceiver, "roi"):
+            self.perceiver.roi = saved_roi
         last = step["attempts"][-1] if step["attempts"] else {}
         step.update(ok=bool(last.get("ok")), action=last.get("action"), source=last.get("source"),
                     error=None if last.get("ok") else last.get("error"), sec=round(self.clock() - t0, 2),

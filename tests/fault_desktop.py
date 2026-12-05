@@ -27,6 +27,11 @@
      2026-12-04 Windows 真机发现、补进评测的两种（v2 修复后应能通过）：
        ocr_lookalike    OCR 稳定地把形近字认错：“王”→“壬”、“已”→“己”（真机 C4“王五”→“壬五”）
        ocr_split_line   聊天记录一行在全角冒号处被拆成两个元素：“我 → 张三”“天气已查好”（真机 C3）
+     2026-12-05 第二轮真机（所有发消息任务都“找不到张三”）补充的两种：
+       focus_lock       Windows 前台锁：聊天窗口打开后没到前台（被“文件资源管理器”盖住），activate() 被系统拒绝，
+                        只有“最小化再还原”才能把它切到前台
+       foreground_other 前台是一个不相干的小窗口，聊天窗口在后面但没被挡住，且怎么都切不到前台：
+                        只识别前台窗口就永远看不到联系人
 """
 import json
 import random
@@ -43,7 +48,7 @@ POPUP_TITLE, POPUP_TEXT = "系统通知", "网络连接已恢复"
 EXPLORER_TITLE = "文档 - 文件资源管理器"
 FAULTS = ("none", "slow_load", "popup_on_select", "popup_timed", "lost_click", "ocr_flaky", "ocr_typo",
           "focus_steal", "screenshot_fail", "slow_window", "dpi_change", "llm_down", "slow_load_long", "ocr_blind",
-          "ocr_lookalike", "ocr_split_line")
+          "ocr_lookalike", "ocr_split_line", "focus_lock", "foreground_other")
 LOOKALIKE = str.maketrans({"王": "壬", "已": "己"})
 TYPO_CHARS = "口日目王十土工干士大"
 
@@ -117,6 +122,25 @@ class FaultyDesktop:
         self.chat = {"selected": None, "focus": False, "text": "", "sent": [], "history": [], "opened": self.t,
                      "popped": False, "stolen": False}
         self.chat_win = self._add_window(MOCK_CHAT_TITLE, (100, 60, 920, 640))
+        if "focus_lock" in self.faults:
+            win, prov = self.chat_win, self.windows
+            win.activate = lambda: None                      # SetForegroundWindow 被拒
+
+            def _min():
+                win.isMinimized = True
+
+            def _restore():
+                if win.isMinimized:
+                    win.isMinimized = False
+                    prov.active = win                         # 还原的窗口总会到前台
+            win.minimize, win.restore = _min, _restore
+            self.windows.active = self.explorer
+        if "foreground_other" in self.faults:
+            other = self._add_window("音量 - 设置", (1000, 560, 1270, 710))
+            self.chat_win.activate = lambda: None
+            self.chat_win.minimize = lambda: None
+            self.chat_win.restore = lambda: None
+            self.windows.active = other
         if "popup_timed" in self.faults:
             self._at(self.p["popup_at"], self._show_popup)
         if "dpi_change" in self.faults:

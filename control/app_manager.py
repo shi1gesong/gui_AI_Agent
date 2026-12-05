@@ -175,20 +175,28 @@ class AppManager:
         t = _norm(title)
         return any(_norm(k) in t for k in CONSOLE_TITLES)
 
-    def screen_regions(self) -> dict:
-        """给感知模块用：include = 前台窗口（是命令行时不限制），exclude = 所有命令行窗口"""
+    def screen_regions(self, prefer: Optional[List[str]] = None) -> dict:
+        """给感知模块用：include = 前台窗口（是命令行时不限制），exclude = 所有命令行窗口。
+        prefer：当前要操作的程序的标题关键字。前台窗口不是它时不裁剪（include=None，识别全屏）——
+        2026-12-05 真机：模拟聊天没被切到前台，v2 只识别了前台的别的窗口，所以找不到“张三”。"""
         if self.windows is None:
             return {}
-        include = None
+        include, title = None, ""
         try:
             act = self.windows.active_window()
         except Exception:
             act = None
         if act is not None and not self.is_console(getattr(act, "title", "")):
+            title = getattr(act, "title", "") or ""
             include = self.window_rect(act)
+            if prefer and not any(_norm(k) in _norm(title) for k in prefer if _norm(k)):
+                include = None
         exclude = [r for r in (self.window_rect(w) for w in self.list_windows()
                                if self.is_console(getattr(w, "title", ""))) if r]
-        return {"include": include, "exclude": exclude}
+        out = {"include": include, "exclude": exclude}
+        if prefer is not None:
+            out["title"] = title if include else ""
+        return out
 
     def wait_for_window(self, keywords: List[str], timeout: float, exclude_handles=()):
         """等待出现标题匹配的窗口；exclude_handles 为启动前已存在的窗口（优先返回新窗口）"""
@@ -204,8 +212,7 @@ class AppManager:
             self.sleep(self.poll)
             waited += self.poll
 
-    @staticmethod
-    def _activate(win):
+    def _activate(self, win):
         for attr in ("restore", "activate"):
             try:
                 if attr == "restore" and not getattr(win, "isMinimized", False):
@@ -213,6 +220,38 @@ class AppManager:
                 getattr(win, attr)()
             except Exception:
                 pass
+        # Windows 的前台锁：别的进程在前台时 SetForegroundWindow 可能被拒（窗口只在任务栏闪烁）。
+        # 没切过去就先按一下 Alt 再激活；还不行就最小化再还原（系统总会把还原的窗口放到前台）。
+        if self.windows is None or self._is_active(win):
+            return
+        if self.controller is not None:
+            try:
+                self.controller.press_key("alt")
+                win.activate()
+            except Exception:
+                pass
+        if self._is_active(win):
+            return
+        try:
+            win.minimize()
+            self.sleep(0.2)
+            win.restore()
+            self.sleep(0.3)
+        except Exception:
+            pass
+
+    def _is_active(self, win) -> bool:
+        try:
+            a = self.windows.active_window()
+        except Exception:
+            return True   # 拿不到前台窗口信息时不做额外处理
+        if a is None:
+            return False
+        h1 = getattr(a, "_hWnd", None)
+        h2 = getattr(win, "_hWnd", None)
+        if h1 is not None and h2 is not None:
+            return h1 == h2
+        return a is win or getattr(a, "title", None) == getattr(win, "title", object())
 
     # ---------- open / close ----------
     def open(self, name: str, wait: bool = True) -> dict:
