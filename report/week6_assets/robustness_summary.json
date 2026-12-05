@@ -7,10 +7,10 @@
   "false_success": 0
  },
  "v1|ALL": {
-  "n": 945,
-  "ok": 680,
+  "n": 990,
+  "ok": 725,
   "retries": 237,
-  "virtual": 3589.1999999999894,
+  "virtual": 3759.199999999987,
   "false_success": 20
  },
  "v2|none": {
@@ -21,10 +21,10 @@
   "false_success": 0
  },
  "v2|ALL": {
-  "n": 945,
-  "ok": 905,
+  "n": 990,
+  "ok": 950,
   "retries": 350,
-  "virtual": 4334.499999999994,
+  "virtual": 4522.499999999995,
   "false_success": 0
  },
  "v1|slow_load": {
@@ -305,6 +305,20 @@
   "ok": 45,
   "retries": 0,
   "virtual": 198.00000000000003,
+  "false_success": 0
+ },
+ "v1|ocr_low_conf": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 169.99999999999997,
+  "false_success": 0
+ },
+ "v2|ocr_low_conf": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 188.00000000000003,
   "false_success": 0
  }
 }

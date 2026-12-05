@@ -117,7 +117,9 @@ class GUIAgentV2(GUIAgent):
         def texts():
             obs = self.perceiver.perceive()
             self._post_obs, self._post_roi = obs, bool(getattr(self.perceiver, "roi", False))
-            return list(obs.texts()) + line_texts(obs.elements)   # 单个元素 + 同一行拼起来的整行
+            # 单个元素 + 低置信度元素（只用于检查，不用于点击）+ 同一行拼起来的整行
+            low = [e for e in ((getattr(obs, "extra", None) or {}).get("low_confidence") or []) if isinstance(e, dict)]
+            return list(obs.texts()) + [e["text"] for e in low] + line_texts(list(obs.elements) + low)
         return texts
 
     def _scope_note(self, rec: dict) -> str:
@@ -418,8 +420,11 @@ class GUIAgentV2(GUIAgent):
                 img.save(shot)
                 scope += f"；截图 {shot}"
                 # 同时保存最后一次识别到的全部元素（文字 + 坐标 + 过滤范围），和截图对照排查
-                dump = {"elements": [{"text": e.get("text"), "bbox": e.get("bbox"), "raw_text": e.get("raw_text")}
+                dump = {"elements": [{"text": e.get("text"), "bbox": e.get("bbox"), "raw_text": e.get("raw_text"),
+                                      "confidence": e.get("confidence")}
                                      for e in (getattr(obs, "elements", None) or [])],
+                        "low_confidence": [{"text": e.get("text"), "bbox": e.get("bbox"), "confidence": e.get("confidence")}
+                                           for e in (extra.get("low_confidence") or [])],
                         "extra": {k: v for k, v in extra.items() if k in ("roi_window", "region", "filtered_out")},
                         "results": res.get("results")}
                 shot.with_suffix(".json").write_text(json.dumps(dump, ensure_ascii=False, indent=1, default=str),

@@ -143,6 +143,7 @@ class PerceiverV2(ScreenPerceiver):
         self.merge, self.widgets_on, self.preprocess = merge, widgets, preprocess
         self.lexicon = list(UI_LEXICON if lexicon is None else lexicon)
         self.extra_words: List[str] = []
+        self.low_confidence: Optional[float] = 0.1   # 低于 min_confidence、高于它的文字只给完成检查用（None 关闭）
         self.save_frames = save_frames
         self.focus_keywords: List[str] = []   # 当前要操作的程序（由 Agent 设置）：前台不是它时不裁剪
         self.clock = clock
@@ -283,9 +284,20 @@ class PerceiverV2(ScreenPerceiver):
         if self.merge:
             raw = merge_fragments(raw)
         elements = self.postprocess(raw, scale)
+        # 置信度低于 min_confidence 的文字不参与点击定位（避免点错），但单独保留给“完成检查”用：
+        # 2026-12-05 真机第五轮 C5：EasyOCR 把聊天记录“我 → 张三：加载慢也能发出”的箭头认成“一”，
+        # 整行置信度只有 0.299（阈值 0.3）被丢掉，消息明明发出了，完成检查却说屏幕上没有。
+        low = []
+        if self.low_confidence is not None and self.low_confidence < self.min_confidence:
+            saved_min = self.min_confidence
+            try:
+                self.min_confidence = self.low_confidence
+                low = [e for e in self.postprocess(raw, scale) if e["confidence"] < saved_min]
+            finally:
+                self.min_confidence = saved_min
         corrected = 0
         lex = self.lexicon + self.extra_words
-        for e in elements:
+        for e in elements + low:
             fixed = correct_text(e["text"], lex)
             if fixed:
                 e["raw_text"], e["text"] = e["text"], fixed
@@ -295,8 +307,11 @@ class PerceiverV2(ScreenPerceiver):
             keep = [] if self.roi else [r for r in [region.get("include"), *(region.get("keep") or [])] if r]
             elements = filter_by_region(elements, region.get("include") if self.roi else None,
                                         region.get("exclude") or [], keep=keep)
+            low = filter_by_region(low, region.get("include") if self.roi else None,
+                                   region.get("exclude") or [], keep=keep)
             extra.update(region={"include": region.get("include"), "exclude": region.get("exclude") or []},
                          filtered_out=before - len(elements))
+        extra["low_confidence"] = low
         timing["post"] = round(self.clock() - t2, 4)
 
         if self.widgets_on:

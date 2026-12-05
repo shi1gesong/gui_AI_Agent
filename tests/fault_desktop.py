@@ -40,6 +40,8 @@
                         前几次只识别前台窗口时联系人还没出来，改为识别全屏后联系人又被当成命令行文字过滤掉
        post_cover       消息发出 0.5 秒后，别的程序（VS Code）窗口弹到前台、盖住聊天记录：
                         完成检查第一次看不到刚发的消息，要把聊天窗口切回前台再检查
+     2026-12-05 第五轮真机（C5 消息已发出，完成检查仍说没看到；用户发来的截图上用真实 EasyOCR 复现）：
+       ocr_low_conf     聊天记录行的箭头被认成“一”，整行置信度 0.29，低于 0.3 的过滤阈值被丢掉
 """
 import json
 import random
@@ -57,7 +59,7 @@ EXPLORER_TITLE = "文档 - 文件资源管理器"
 FAULTS = ("none", "slow_load", "popup_on_select", "popup_timed", "lost_click", "ocr_flaky", "ocr_typo",
           "focus_steal", "screenshot_fail", "slow_window", "dpi_change", "llm_down", "slow_load_long", "ocr_blind",
           "ocr_lookalike", "ocr_split_line", "focus_lock", "foreground_other", "console_overlap",
-          "slow_console", "post_cover")
+          "slow_console", "post_cover", "ocr_low_conf")
 LOOKALIKE = str.maketrans({"王": "壬", "已": "己"})
 TYPO_CHARS = "口日目王十土工干士大"
 
@@ -317,7 +319,10 @@ class FaultyDesktop:
                             "confidence": 0.9})
                 out.append({"text": tail, "bbox": [cut, box[1], box[2], box[3]], "confidence": 0.9})
                 continue
-            out.append({"text": t, "bbox": box, "confidence": 0.93})
+            conf = 0.93
+            if "ocr_low_conf" in self.faults and t.startswith("我 → "):
+                t, conf = t.replace("→", "一"), 0.29       # 真机 C5：箭头认成“一”，整行置信度 0.299
+            out.append({"text": t, "bbox": box, "confidence": conf})
         return out
 
     def logical_size(self):
