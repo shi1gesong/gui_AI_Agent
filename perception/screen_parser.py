@@ -163,10 +163,13 @@ def _inside(pt, rect) -> bool:
 
 
 def filter_by_region(elements: List[dict], include=None, exclude=()) -> List[dict]:
-    """按元素中心点过滤：在 include 矩形内（None 表示不限）且不在任何 exclude 矩形内"""
+    """按元素中心点过滤：在 include 矩形内（None 表示不限）且不在任何 exclude 矩形内。
+    include（前台窗口）有效时不再用 exclude：前台窗口盖在所有窗口上面，它范围内看到的都是它自己的内容。
+    2026-12-05 真机第三轮：命令行窗口在模拟聊天下面、和它的下半部分重叠，“消息内容”“发送”落在命令行窗口的
+    矩形里被当成命令行文字过滤掉了，所以找不到输入框。"""
     valid = lambda r: r is not None and len(r) == 4 and r[2] > r[0] and r[3] > r[1]  # noqa: E731
     include = include if valid(include) else None
-    exclude = [r for r in exclude if valid(r)]
+    exclude = [] if include is not None else [r for r in exclude if valid(r)]
     out = []
     for e in elements:
         b = e.get("bbox") or [0, 0, 0, 0]

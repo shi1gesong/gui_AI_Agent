@@ -32,6 +32,9 @@
                         只有“最小化再还原”才能把它切到前台
        foreground_other 前台是一个不相干的小窗口，聊天窗口在后面但没被挡住，且怎么都切不到前台：
                         只识别前台窗口就永远看不到联系人
+     2026-12-05 第三轮真机（找到了联系人，但找不到“消息内容”输入框）：
+       console_overlap  运行 Agent 的命令行窗口在聊天窗口下面、和聊天窗口下半部分重叠（“消息内容”“发送”落在
+                        命令行窗口的矩形里，被当成命令行文字过滤掉）
 """
 import json
 import random
@@ -48,7 +51,7 @@ POPUP_TITLE, POPUP_TEXT = "系统通知", "网络连接已恢复"
 EXPLORER_TITLE = "文档 - 文件资源管理器"
 FAULTS = ("none", "slow_load", "popup_on_select", "popup_timed", "lost_click", "ocr_flaky", "ocr_typo",
           "focus_steal", "screenshot_fail", "slow_window", "dpi_change", "llm_down", "slow_load_long", "ocr_blind",
-          "ocr_lookalike", "ocr_split_line", "focus_lock", "foreground_other")
+          "ocr_lookalike", "ocr_split_line", "focus_lock", "foreground_other", "console_overlap")
 LOOKALIKE = str.maketrans({"王": "壬", "已": "己"})
 TYPO_CHARS = "口日目王十土工干士大"
 
@@ -70,6 +73,8 @@ class FaultyDesktop:
         self.chat_log = self.tmp / "chat.jsonl"
         self.windows = FakeWindowProvider()
         self.explorer = self._add_window(EXPLORER_TITLE, (40, 40, 700, 520))   # 用户原有窗口
+        if "console_overlap" in self.faults:
+            self._add_window("管理员: Anaconda Prompt - pytest", (60, 420, 1270, 715))
         self.calls = []
         self.chat = None
         self.chat_win = None

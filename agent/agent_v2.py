@@ -119,6 +119,16 @@ class GUIAgentV2(GUIAgent):
             return list(obs.texts()) + line_texts(obs.elements)   # 单个元素 + 同一行拼起来的整行
         return texts
 
+    def _scope_note(self, rec: dict) -> str:
+        """找不到目标时说明识别范围：哪个窗口、几个元素、过滤掉几个（方便真机排查）"""
+        o = (rec.get("observations") or [{}])[-1]
+        if not isinstance(o, dict) or "elements" not in o:
+            return ""
+        flt = f"，过滤掉 {o['filtered_out']} 个" if o.get("filtered_out") else ""
+        if o.get("roi_window") and getattr(self.perceiver, "roi", False):
+            return f"（只识别了前台窗口「{o['roi_window']}」，{o.get('elements')} 个元素{flt}）"
+        return f"（识别全屏，{o.get('elements')} 个元素{flt}）"
+
     def _degrade(self, component: str, reason: str):
         if self.degraded:
             return
@@ -276,11 +286,9 @@ class GUIAgentV2(GUIAgent):
                 err_msg = result.get("error")
                 if action.get("_invalid") and action.get("_reasons"):
                     err_msg = "动作未通过校验：" + "；".join(map(str, action["_reasons"]))[:200]
-                    o = (rec.get("observations") or [{}])[-1]
-                    if isinstance(o, dict) and o.get("roi_window"):
-                        err_msg += f"（只识别了前台窗口「{o['roi_window']}」，{o.get('elements')} 个元素）"
-                    elif isinstance(o, dict) and "elements" in o:
-                        err_msg += f"（识别全屏，{o.get('elements')} 个元素）"
+                    err_msg += self._scope_note(rec)
+                if not ok and err_msg and "LookupError" in str(err_msg):
+                    err_msg = str(err_msg) + self._scope_note(rec)
                 rec.update(ok=ok, error=err_msg, detail=result.get("detail"))
                 self._ev("execute", sec=round(self.clock() - te, 4), ok=ok, action=_describe_action(clean),
                          error=result.get("error"))

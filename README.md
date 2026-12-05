@@ -56,7 +56,7 @@ python -m agent.basic_tasks --repeat 3                 :: 5 个基础任务批�
 | 第2-3周补充 | 523 个测试用例 + 20 个缺陷修复 | [report/week2-3_测试报告.md](report/week2-3_测试报告.md) |
 | 第4周 | 端到端 GUI 智能体 v1.0：闭环、CLI、5 个基础任务、469 个新用例 | [report/week4_README.md](report/week4_README.md)、[测试报告](report/week4_基础任务测试报告.md) |
 | 第5周 | Qwen2-VL-2B LoRA 微调、提示词对比、`--act vlm` 接入闭环、285 个新用例 | [report/week5_README.md](report/week5_README.md)、[对比报告](report/week5_微调效果对比报告.md) |
-| 第6周 | 系统 v2.0：复杂任务分解、错误分类+自动重试、效果校验、感知加速、实时监控、1620 次故障注入评测（v1 vs v2）、Windows 真机 C1~C6 | [report/week6_README.md](report/week6_README.md)、[鲁棒性测试报告](report/week6_鲁棒性测试报告.md) |
+| 第6周 | 系统 v2.0：复杂任务分解、错误分类+自动重试、效果校验、感知加速、实时监控、1710 次故障注入评测（v1 vs v2）、Windows 真机 C1~C6 | [report/week6_README.md](report/week6_README.md)、[鲁棒性测试报告](report/week6_鲁棒性测试报告.md) |
 
 ## 技术栈
 

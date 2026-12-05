@@ -7,10 +7,10 @@
   "false_success": 0
  },
  "v1|ALL": {
-  "n": 810,
-  "ok": 565,
+  "n": 855,
+  "ok": 610,
   "retries": 217,
-  "virtual": 3094.199999999994,
+  "virtual": 3264.1999999999916,
   "false_success": 20
  },
  "v2|none": {
@@ -21,10 +21,10 @@
   "false_success": 0
  },
  "v2|ALL": {
-  "n": 810,
-  "ok": 769,
+  "n": 855,
+  "ok": 814,
   "retries": 290,
-  "virtual": 3689.999999999993,
+  "virtual": 3877.9999999999927,
   "false_success": 0
  },
  "v1|slow_load": {
@@ -263,6 +263,20 @@
   "ok": 45,
   "retries": 0,
   "virtual": 208.00000000000003,
+  "false_success": 0
+ },
+ "v1|console_overlap": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 169.99999999999997,
+  "false_success": 0
+ },
+ "v2|console_overlap": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 188.00000000000003,
   "false_success": 0
  }
 }
