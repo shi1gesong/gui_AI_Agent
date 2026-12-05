@@ -181,14 +181,14 @@ class AppManager:
         2026-12-05 真机：模拟聊天没被切到前台，v2 只识别了前台的别的窗口，所以找不到“张三”。"""
         if self.windows is None:
             return {}
-        include, title = None, ""
+        include, title, top = None, "", None
         try:
             act = self.windows.active_window()
         except Exception:
             act = None
         if act is not None and not self.is_console(getattr(act, "title", "")):
             title = getattr(act, "title", "") or ""
-            include = self.window_rect(act)
+            include = top = self.window_rect(act)
             if prefer and not any(_norm(k) in _norm(title) for k in prefer if _norm(k)):
                 include = None
         exclude = [r for r in (self.window_rect(w) for w in self.list_windows()
@@ -196,6 +196,8 @@ class AppManager:
         out = {"include": include, "exclude": exclude}
         if prefer is not None:
             out["title"] = title if include else ""
+            # 前台窗口一定盖在命令行窗口上面：识别全屏时它范围内的文字不当成命令行输出过滤
+            out["keep"] = [top] if top else []
         return out
 
     def wait_for_window(self, keywords: List[str], timeout: float, exclude_handles=()):

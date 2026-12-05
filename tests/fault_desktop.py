@@ -35,6 +35,11 @@
      2026-12-05 第三轮真机（找到了联系人，但找不到“消息内容”输入框）：
        console_overlap  运行 Agent 的命令行窗口在聊天窗口下面、和聊天窗口下半部分重叠（“消息内容”“发送”落在
                         命令行窗口的矩形里，被当成命令行文字过滤掉）
+     2026-12-05 第四轮真机（C5 0/3；C2 每轮第一次完成检查误判）：
+       slow_console     联系人加载慢 + 命令行窗口在聊天窗口下面、盖住联系人列表所在的区域：
+                        前几次只识别前台窗口时联系人还没出来，改为识别全屏后联系人又被当成命令行文字过滤掉
+       post_cover       消息发出 0.5 秒后，别的程序（VS Code）窗口弹到前台、盖住聊天记录：
+                        完成检查第一次看不到刚发的消息，要把聊天窗口切回前台再检查
 """
 import json
 import random
@@ -51,7 +56,8 @@ POPUP_TITLE, POPUP_TEXT = "系统通知", "网络连接已恢复"
 EXPLORER_TITLE = "文档 - 文件资源管理器"
 FAULTS = ("none", "slow_load", "popup_on_select", "popup_timed", "lost_click", "ocr_flaky", "ocr_typo",
           "focus_steal", "screenshot_fail", "slow_window", "dpi_change", "llm_down", "slow_load_long", "ocr_blind",
-          "ocr_lookalike", "ocr_split_line", "focus_lock", "foreground_other", "console_overlap")
+          "ocr_lookalike", "ocr_split_line", "focus_lock", "foreground_other", "console_overlap",
+          "slow_console", "post_cover")
 LOOKALIKE = str.maketrans({"王": "壬", "已": "己"})
 TYPO_CHARS = "口日目王十土工干士大"
 
@@ -75,6 +81,8 @@ class FaultyDesktop:
         self.explorer = self._add_window(EXPLORER_TITLE, (40, 40, 700, 520))   # 用户原有窗口
         if "console_overlap" in self.faults:
             self._add_window("管理员: Anaconda Prompt - pytest", (60, 420, 1270, 715))
+        if "slow_console" in self.faults:
+            self._add_window("管理员: Anaconda Prompt - python -m agent.complex_tasks", (60, 100, 1270, 715))
         self.calls = []
         self.chat = None
         self.chat_win = None
@@ -151,6 +159,12 @@ class FaultyDesktop:
         if "dpi_change" in self.faults:
             self.dpi = self.p["new_dpi"]
 
+    def _cover_chat(self):
+        if self.chat_win not in self.windows.wins:
+            return
+        w = self._add_window("欢迎 - Visual Studio Code", (80, 40, 940, 660))
+        self.windows.active = w
+
     def _show_popup(self):
         if self._popup_open() or self.chat_win not in self.windows.wins:
             return
@@ -192,7 +206,7 @@ class FaultyDesktop:
         ox, oy = w.left, w.top
         els = [(MOCK_CHAT_TITLE, [ox + 10, oy + 5, ox + 300, oy + 35])]
         delay = 15.0 if "slow_load_long" in self.faults else self.p["load_delay"]
-        loaded = not ({"slow_load", "slow_load_long"} & self.faults) or self.t - c["opened"] >= delay
+        loaded = not ({"slow_load", "slow_load_long", "slow_console"} & self.faults) or self.t - c["opened"] >= delay
         if loaded:
             els += [(n, [ox + 10, oy + 60 + 50 * i, ox + 200, oy + 100 + 50 * i]) for i, n in enumerate(CONTACTS)]
         else:
@@ -412,3 +426,6 @@ class FaultyDesktop:
             with open(self.chat_log, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"event": "send", "to": c["selected"], "text": c["text"]}, ensure_ascii=False) + "\n")
             c["text"] = ""
+            if "post_cover" in self.faults and not c.get("covered"):
+                c["covered"] = True
+                self._at(0.5, self._cover_chat)

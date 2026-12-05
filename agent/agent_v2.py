@@ -116,6 +116,7 @@ class GUIAgentV2(GUIAgent):
             return None
         def texts():
             obs = self.perceiver.perceive()
+            self._post_obs, self._post_roi = obs, bool(getattr(self.perceiver, "roi", False))
             return list(obs.texts()) + line_texts(obs.elements)   # 单个元素 + 同一行拼起来的整行
         return texts
 
@@ -353,22 +354,77 @@ class GUIAgentV2(GUIAgent):
     # 目标：子任务 + 后置条件 + 可重放目标的整体重做
     # ------------------------------------------------------------------ #
     def _check_post(self, goal: Goal) -> dict:
+        """后置条件检查。文字类条件最多查 3 次：
+        第 1 次照常；第 2 次清缓存重新识别，目标程序不在前台时先切回前台；第 3 次不裁剪、识别全屏。
+        2026-12-05 真机第四轮：C2 每次运行的第一次，消息已发出但两次检查都没找到“张三：明天上午10点开会”
+        （云端真实 EasyOCR 同样的界面能识别出来），所以重新检查时把识别范围放宽，并把识别到的最接近文字、
+        识别范围写进失败原因、保存当时的截图，方便下一轮定位。"""
         if not goal.postconditions:
             return {"ok": True, "results": []}
         texts_fn = self._texts_fn()
         conds = [c for c in goal.postconditions if not (c.needs_screen and texts_fn is None)]
-        n = self.post_checks if not any(c.needs_screen for c in conds) else min(2, self.post_checks)
+        screen = any(c.needs_screen for c in conds)
+        n = self.post_checks if not screen else min(3, self.post_checks)
+        kws = list(goal.app_keywords or [])
+        saved_roi = getattr(self.perceiver, "roi", None)
+        if screen and hasattr(self.perceiver, "focus_keywords"):
+            self.perceiver.focus_keywords = kws
+        self._post_obs = None
         res = {"ok": True, "results": []}
-        for i in range(n):
-            if i and hasattr(self.perceiver, "reset_cache"):
-                self.perceiver.reset_cache()   # 重新检查时重新识别，不用缓存
-            res = check_postconditions(conds, self.apps, texts_fn)
-            if res["ok"]:
-                break
-            if i < n - 1:
-                self.sleep(self.post_wait)
+        try:
+            for i in range(n):
+                if i and screen:
+                    if hasattr(self.perceiver, "reset_cache"):
+                        self.perceiver.reset_cache()   # 重新检查时重新识别，不用缓存
+                    if kws and self.apps is not None and self.apps.find_windows(kws) and not self.guard.is_foreground(kws):
+                        title = self.guard.refocus(kws)
+                        if title:
+                            self._ev("recover", action="refocus", result=title, error_class="postcondition")
+                    if i >= 2 and saved_roi:
+                        self.perceiver.roi = False
+                        self._ev("recover", action="full_screen", result="完成检查改为识别全屏", error_class="postcondition")
+                res = check_postconditions(conds, self.apps, texts_fn)
+                if res["ok"]:
+                    break
+                if i < n - 1:
+                    self.sleep(self.post_wait)
+        finally:
+            if saved_roi is not None:
+                self.perceiver.roi = saved_roi
         res["checks"] = i + 1
+        if not res["ok"] and screen:
+            self._post_diagnose(goal, res)
         return res
+
+    def _post_diagnose(self, goal: Goal, res: dict):
+        """文字类完成检查没通过：在原因后面注明最后一次的识别范围，并保存截图"""
+        obs = getattr(self, "_post_obs", None)
+        extra = getattr(obs, "extra", None) or {}
+        n_el = len(getattr(obs, "elements", None) or [])
+        scope = (f"识别前台窗口「{extra['roi_window']}」" if extra.get("roi_window") and getattr(self, "_post_roi", False)
+                 else "识别全屏") + f"，{n_el} 个元素"
+        if extra.get("filtered_out"):
+            scope += f"，过滤掉 {extra['filtered_out']} 个"
+        try:
+            scope += f"；前台窗口「{self.apps.active_title()}」" if self.apps is not None and self.apps.windows is not None else ""
+        except Exception:
+            pass
+        shot = None
+        img = getattr(self.perceiver, "last_image", None)
+        if img is not None and self.trace_dir:
+            try:
+                Path(self.trace_dir).mkdir(parents=True, exist_ok=True)
+                shot = Path(self.trace_dir) / f"post_fail_{goal.id}.png"
+                img.save(shot)
+                scope += f"；截图 {shot}"
+            except Exception:
+                shot = None
+        for r in res["results"]:
+            if not r["ok"] and r["kind"] == "text_present":
+                r["message"] += f"（{scope}）"
+        res["scope"] = scope
+        if shot:
+            res["screenshot"] = str(shot)
 
     def run_goal(self, goal: Goal, start_index: int, t0: float) -> dict:
         g = {"id": goal.id, "description": goal.description, "source": goal.source, "replays": 0, "steps": []}

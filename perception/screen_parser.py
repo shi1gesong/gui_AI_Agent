@@ -162,21 +162,24 @@ def _inside(pt, rect) -> bool:
     return rect[0] <= pt[0] <= rect[2] and rect[1] <= pt[1] <= rect[3]
 
 
-def filter_by_region(elements: List[dict], include=None, exclude=()) -> List[dict]:
+def filter_by_region(elements: List[dict], include=None, exclude=(), keep=()) -> List[dict]:
     """按元素中心点过滤：在 include 矩形内（None 表示不限）且不在任何 exclude 矩形内。
     include（前台窗口）有效时不再用 exclude：前台窗口盖在所有窗口上面，它范围内看到的都是它自己的内容。
     2026-12-05 真机第三轮：命令行窗口在模拟聊天下面、和它的下半部分重叠，“消息内容”“发送”落在命令行窗口的
-    矩形里被当成命令行文字过滤掉了，所以找不到输入框。"""
+    矩形里被当成命令行文字过滤掉了，所以找不到输入框。
+    keep：不裁剪（识别全屏）时仍然确定在命令行窗口上面的窗口（前台窗口），落在它里面的元素不按 exclude 过滤。
+    2026-12-05 真机第四轮：C5 联系人加载慢，改为识别全屏后又按命令行矩形把聊天窗口里的“张三”过滤掉了。"""
     valid = lambda r: r is not None and len(r) == 4 and r[2] > r[0] and r[3] > r[1]  # noqa: E731
     include = include if valid(include) else None
     exclude = [] if include is not None else [r for r in exclude if valid(r)]
+    keep = [r for r in (keep or ()) if valid(r)]
     out = []
     for e in elements:
         b = e.get("bbox") or [0, 0, 0, 0]
         c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
         if include is not None and not _inside(c, include):
             continue
-        if any(_inside(c, r) for r in exclude):
+        if any(_inside(c, r) for r in exclude) and not any(_inside(c, r) for r in keep):
             continue
         out.append(e)
     return out

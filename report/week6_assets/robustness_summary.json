@@ -7,10 +7,10 @@
   "false_success": 0
  },
  "v1|ALL": {
-  "n": 855,
-  "ok": 610,
-  "retries": 217,
-  "virtual": 3264.1999999999916,
+  "n": 945,
+  "ok": 680,
+  "retries": 237,
+  "virtual": 3589.1999999999894,
   "false_success": 20
  },
  "v2|none": {
@@ -21,10 +21,10 @@
   "false_success": 0
  },
  "v2|ALL": {
-  "n": 855,
-  "ok": 814,
-  "retries": 290,
-  "virtual": 3877.9999999999927,
+  "n": 945,
+  "ok": 905,
+  "retries": 350,
+  "virtual": 4334.499999999994,
   "false_success": 0
  },
  "v1|slow_load": {
@@ -92,9 +92,9 @@
  },
  "v2|ocr_flaky": {
   "n": 45,
-  "ok": 44,
+  "ok": 45,
   "retries": 33,
-  "virtual": 215.00000000000003,
+  "virtual": 215.50000000000003,
   "false_success": 0
  },
  "v1|ocr_typo": {
@@ -277,6 +277,34 @@
   "ok": 45,
   "retries": 0,
   "virtual": 188.00000000000003,
+  "false_success": 0
+ },
+ "v1|slow_console": {
+  "n": 45,
+  "ok": 25,
+  "retries": 20,
+  "virtual": 155.0,
+  "false_success": 0
+ },
+ "v2|slow_console": {
+  "n": 45,
+  "ok": 45,
+  "retries": 60,
+  "virtual": 258.0,
+  "false_success": 0
+ },
+ "v1|post_cover": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 169.99999999999997,
+  "false_success": 0
+ },
+ "v2|post_cover": {
+  "n": 45,
+  "ok": 45,
+  "retries": 0,
+  "virtual": 198.00000000000003,
   "false_success": 0
  }
 }

@@ -292,8 +292,9 @@ class PerceiverV2(ScreenPerceiver):
                 corrected += 1
         if region:
             before = len(elements)
+            keep = [] if self.roi else [r for r in [region.get("include"), *(region.get("keep") or [])] if r]
             elements = filter_by_region(elements, region.get("include") if self.roi else None,
-                                        region.get("exclude") or [])
+                                        region.get("exclude") or [], keep=keep)
             extra.update(region={"include": region.get("include"), "exclude": region.get("exclude") or []},
                          filtered_out=before - len(elements))
         timing["post"] = round(self.clock() - t2, 4)

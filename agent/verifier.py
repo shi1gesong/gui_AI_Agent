@@ -127,6 +127,26 @@ def text_matches(want, text, min_ratio: float = 0.85) -> bool:
     return best >= min_ratio
 
 
+def closest_texts(want, texts, k: int = 3, min_ratio: float = 0.4) -> List[str]:
+    """和 want 最像的几段识别文字（完成检查没通过时写进原因，方便真机排查是没识别到还是识别错了字）"""
+    import difflib
+    from agent.grounding import fold_confusables, normalize_text
+    w = fold_confusables(normalize_text(want))
+    if not w:
+        return []
+    scored = []
+    for t in dict.fromkeys(str(x) for x in (texts or []) if str(x).strip()):
+        f = fold_confusables(normalize_text(t))
+        if not f:
+            continue
+        sm = difflib.SequenceMatcher(None, w, f)
+        r = max(sm.ratio(), sm.find_longest_match(0, len(w), 0, len(f)).size / len(w))
+        if r >= min_ratio:
+            scored.append((r, t))
+    scored.sort(key=lambda x: -x[0])
+    return [t for _, t in scored[:k]]
+
+
 def line_texts(elements, gap_ratio: float = 2.0) -> List[str]:
     """把同一行、水平间距不大的相邻 OCR 元素拼成整行文字（只返回由 ≥2 个元素拼成的行）。
     EasyOCR 常在全角冒号处把一行拆开：“我 → 张三：天气已查好” → [“>张三”, “天气已查好”]（2026-12-04 真机 C3）。
@@ -220,7 +240,11 @@ class Postcondition:
                 return False, f"感知失败: {type(e).__name__}: {e}"
             hit = any(text_matches(a.get("text"), t) for t in texts)
             ok = hit if k == "text_present" else not hit
-            return ok, ("找到" if hit else "没找到") + f"「{a.get('text')}」"
+            msg = ("找到" if hit else "没找到") + f"「{a.get('text')}」"
+            if not ok and k == "text_present":
+                near = closest_texts(a.get("text"), texts)
+                msg += f"，识别到 {len(texts)} 段文字" + (f"，最接近的：{near}" if near else "")
+            return ok, msg
         if k == "file_contains":
             p = Path(os.path.expandvars(os.path.expanduser(str(a.get("path") or ""))))
             if not p.exists():
