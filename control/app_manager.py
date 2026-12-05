@@ -175,20 +175,30 @@ class AppManager:
         t = _norm(title)
         return any(_norm(k) in t for k in CONSOLE_TITLES)
 
-    def screen_regions(self) -> dict:
-        """给感知模块用：include = 前台窗口（是命令行时不限制），exclude = 所有命令行窗口"""
+    def screen_regions(self, prefer: Optional[List[str]] = None) -> dict:
+        """给感知模块用：include = 前台窗口（是命令行时不限制），exclude = 所有命令行窗口。
+        prefer：当前要操作的程序的标题关键字。前台窗口不是它时不裁剪（include=None，识别全屏）——
+        2026-12-05 真机：模拟聊天没被切到前台，v2 只识别了前台的别的窗口，所以找不到“张三”。"""
         if self.windows is None:
             return {}
-        include = None
+        include, title, top = None, "", None
         try:
             act = self.windows.active_window()
         except Exception:
             act = None
         if act is not None and not self.is_console(getattr(act, "title", "")):
-            include = self.window_rect(act)
+            title = getattr(act, "title", "") or ""
+            include = top = self.window_rect(act)
+            if prefer and not any(_norm(k) in _norm(title) for k in prefer if _norm(k)):
+                include = None
         exclude = [r for r in (self.window_rect(w) for w in self.list_windows()
                                if self.is_console(getattr(w, "title", ""))) if r]
-        return {"include": include, "exclude": exclude}
+        out = {"include": include, "exclude": exclude}
+        if prefer is not None:
+            out["title"] = title if include else ""
+            # 前台窗口一定盖在命令行窗口上面：识别全屏时它范围内的文字不当成命令行输出过滤
+            out["keep"] = [top] if top else []
+        return out
 
     def wait_for_window(self, keywords: List[str], timeout: float, exclude_handles=()):
         """等待出现标题匹配的窗口；exclude_handles 为启动前已存在的窗口（优先返回新窗口）"""
@@ -204,8 +214,7 @@ class AppManager:
             self.sleep(self.poll)
             waited += self.poll
 
-    @staticmethod
-    def _activate(win):
+    def _activate(self, win):
         for attr in ("restore", "activate"):
             try:
                 if attr == "restore" and not getattr(win, "isMinimized", False):
@@ -213,13 +222,47 @@ class AppManager:
                 getattr(win, attr)()
             except Exception:
                 pass
+        # Windows 的前台锁：别的进程在前台时 SetForegroundWindow 可能被拒（窗口只在任务栏闪烁）。
+        # 没切过去就先按一下 Alt 再激活；还不行就最小化再还原（系统总会把还原的窗口放到前台）。
+        if self.windows is None or self._is_active(win):
+            return
+        if self.controller is not None:
+            try:
+                self.controller.press_key("alt")
+                win.activate()
+            except Exception:
+                pass
+        if self._is_active(win):
+            return
+        try:
+            win.minimize()
+            self.sleep(0.2)
+            win.restore()
+            self.sleep(0.3)
+        except Exception:
+            pass
+
+    def _is_active(self, win) -> bool:
+        try:
+            a = self.windows.active_window()
+        except Exception:
+            return True   # 拿不到前台窗口信息时不做额外处理
+        if a is None:
+            return False
+        h1 = getattr(a, "_hWnd", None)
+        h2 = getattr(win, "_hWnd", None)
+        if h1 is not None and h2 is not None:
+            return h1 == h2
+        return a is win or getattr(a, "title", None) == getattr(win, "title", object())
 
     # ---------- open / close ----------
     def open(self, name: str, wait: bool = True) -> dict:
         """打开程序或文件。返回 {"ok", "method", "target", "window"}，失败时 ok=False 并带 error"""
-        name = str(name or "").strip()
+        name = str(name or "").strip().strip("“”\"'")
         if not name:
             return {"ok": False, "error": "要打开的程序名为空"}
+        if is_url(name):  # 第6周：打开网址 = 默认浏览器打开
+            return self._open_url(name, wait)
         f = self.resolve_file(name) if _looks_like_path(name) else None
         key = None if f is not None else self.resolve_app(name)
         before = {_handle(w) for w in self.list_windows()}
@@ -237,6 +280,7 @@ class AppManager:
                     cmd = [sys.executable, arg]
                     if self.mock_chat_log:
                         cmd += ["--log", self.mock_chat_log]
+                    cmd += list(getattr(self, "mock_chat_args", []) or [])  # 第6周：--load-delay / --popup-on-select
                     self.spawn(cmd)
                 elif kind == "search":
                     self._win_search(arg)
@@ -257,6 +301,39 @@ class AppManager:
             self._activate(win)
             result["window"] = getattr(win, "title", "")
         return result
+
+    def _open_url(self, url: str, wait: bool = True) -> dict:
+        url = url if url.lower().startswith(("http://", "https://")) else "https://" + url
+        before = {_handle(w) for w in self.list_windows()}
+        try:
+            self.startfile(url)
+        except Exception as e:
+            return {"ok": False, "error": f"打开网址「{url}」失败: {type(e).__name__}: {e}"}
+        result = {"ok": True, "method": "url", "target": url}
+        if wait and self.windows is not None:
+            win = self.wait_for_window(self.registry["浏览器"]["titles"], self.open_timeout, exclude_handles=before)
+            if win is None:
+                return {**result, "ok": False, "error": f"{self.open_timeout:g} 秒内没有出现浏览器窗口"}
+            self._activate(win)
+            result["window"] = getattr(win, "title", "")
+        return result
+
+    def activate(self, name: str) -> dict:
+        """第6周 switch_app：把已打开的窗口切到前台（不重新启动程序）"""
+        name = str(name or "").strip().strip("“”\"'")
+        if self.windows is None:
+            return {"ok": False, "error": "没有窗口管理器，无法切换窗口"}
+        keywords = self.title_keywords(name)
+        wins = self.find_windows(keywords)
+        if not wins:
+            return {"ok": False, "error": f"没有找到标题含 {keywords} 的窗口，无法切换"}
+        w = wins[0]
+        self._activate(w)
+        try:
+            w.activate()
+        except Exception as e:
+            return {"ok": False, "error": f"激活窗口「{getattr(w, 'title', '')}」失败: {e}"}
+        return {"ok": True, "method": "activate", "window": getattr(w, "title", "")}
 
     def close(self, name: str) -> dict:
         """关闭标题匹配的所有窗口（WM_CLOSE）。name 为“当前窗口”时关闭前台窗口"""
@@ -307,6 +384,11 @@ class AppManager:
 
 def _handle(w):
     return getattr(w, "_hWnd", None) or getattr(w, "handle", None) or id(w)
+
+
+def is_url(name: str) -> bool:
+    import re
+    return bool(re.match(r"^(?:https?://|www\.)\S+$", str(name or "").strip(), re.IGNORECASE))
 
 
 def _looks_like_path(name: str) -> bool:

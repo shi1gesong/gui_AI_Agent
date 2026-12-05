@@ -27,6 +27,18 @@ def normalize_text(s) -> str:
     return _PUNCT_RE.sub("", s).lower()
 
 
+# OCR 常见的“形近字”混淆：只在字形几乎一样、EasyOCR 实测会认错的字之间折叠（左边 → 右边）。
+# 2026-12-04 真机 C4：模拟聊天里的“王五”被识别成“壬五”，规则找不到联系人。
+OCR_CONFUSABLES = {"壬": "王", "己": "已", "巳": "已", "末": "未", "士": "土", "曰": "日", "入": "人", "夭": "天",
+                   "囗": "口", "〇": "0"}
+_CONFUSE_TABLE = str.maketrans(OCR_CONFUSABLES)
+
+
+def fold_confusables(s: str) -> str:
+    """把形近字折叠成同一个字（先 normalize_text 再调用）"""
+    return str(s or "").translate(_CONFUSE_TABLE)
+
+
 def match_score(target: str, text: str) -> float:
     """target 与某个 OCR 文本的匹配分数，0~1"""
     t, e = normalize_text(target), normalize_text(text)
@@ -34,6 +46,11 @@ def match_score(target: str, text: str) -> float:
         return 0.0
     if t == e:
         return 1.0
+    ft, fe = fold_confusables(t), fold_confusables(e)
+    if ft == fe:
+        return 0.95          # 只差形近字：低于完全一致，两者都在屏幕上时优先选完全一致的
+    if ft != t or fe != e:
+        t, e = ft, fe
     if t in e or e in t:
         short, long_ = sorted((len(t), len(e)))
         if t in e and len(t) / len(e) < LONG_TEXT_RATIO:
