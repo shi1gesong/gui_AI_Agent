@@ -270,6 +270,9 @@ class TestCheckPost:
         msg = r["results"][0]["message"]
         assert not r["ok"] and r["checks"] == 3 and "最接近的" in msg and "识别全屏" in msg
         assert (tmp_path / "post_fail_G1.png").exists() and r["screenshot"].endswith("post_fail_G1.png")
+        import json
+        d = json.loads((tmp_path / "post_fail_G1.json").read_text(encoding="utf-8"))
+        assert [e["text"] for e in d["elements"]] == ["联系人", "张三好"] and d["extra"]["roi_window"]
 
     def test_focus_keywords_set_to_goal_app(self, tmp_path):
         p = _Perc([["我 → 张三：好了"]])

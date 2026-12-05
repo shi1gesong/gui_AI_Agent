@@ -417,6 +417,13 @@ class GUIAgentV2(GUIAgent):
                 shot = Path(self.trace_dir) / f"post_fail_{goal.id}.png"
                 img.save(shot)
                 scope += f"；截图 {shot}"
+                # 同时保存最后一次识别到的全部元素（文字 + 坐标 + 过滤范围），和截图对照排查
+                dump = {"elements": [{"text": e.get("text"), "bbox": e.get("bbox"), "raw_text": e.get("raw_text")}
+                                     for e in (getattr(obs, "elements", None) or [])],
+                        "extra": {k: v for k, v in extra.items() if k in ("roi_window", "region", "filtered_out")},
+                        "results": res.get("results")}
+                shot.with_suffix(".json").write_text(json.dumps(dump, ensure_ascii=False, indent=1, default=str),
+                                                     encoding="utf-8")
             except Exception:
                 shot = None
         for r in res["results"]:
