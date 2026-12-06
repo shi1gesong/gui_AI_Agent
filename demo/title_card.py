@@ -45,11 +45,13 @@ def show_card(title: str, body: str = "", seconds: float = 4.0, footer: str = ""
     root.configure(bg="#10233d")
     font = card_font()
     big, mid, small = max(20, h // 14), max(12, h // 34), max(10, h // 48)
-    tk.Label(root, text=title, fg="white", bg="#10233d", font=(font, big, "bold")).place(relx=0.5, rely=0.36,
-                                                                                         anchor="center")
+    # 标题底边固定在 42% 高度、正文顶边固定在 48% 高度：正文行数再多也只向下长，不会盖住标题
+    # （2026-12-06 真机片尾卡片 7 行正文居中放置时向上长，压住了“演示结束”）
+    tk.Label(root, text=title, fg="white", bg="#10233d", font=(font, big, "bold")).place(relx=0.5, rely=0.42,
+                                                                                         anchor="s")
     if body:
         tk.Label(root, text=wrap_text(body, max(10, int(w * 0.8 / (mid * 1.4)))), fg="#cfe3ff", bg="#10233d",
-                 font=(font, mid), justify="center").place(relx=0.5, rely=0.58, anchor="center")
+                 font=(font, mid), justify="center").place(relx=0.5, rely=0.48, anchor="n")
     if footer:
         tk.Label(root, text=footer, fg="#7f9cc0", bg="#10233d", font=(font, small)).place(relx=0.5, rely=0.9,
                                                                                          anchor="center")

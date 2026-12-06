@@ -16,7 +16,7 @@
 | 7 种分辨率 / 缩放（1280×720 ~ 3840×2160，75% ~ 200%），真实 EasyOCR | 识别率全部 7/7，端到端 56/56 |
 | 感知耗时（EasyOCR CPU） | 全屏 5.2 秒 → 前台窗口 1.5 秒 → 画面不变 0.04 秒 |
 | Qwen2-VL-2B LoRA 微调（ScreenAgent） | 首动作正确率 8.5% → **44.7%**，格式合格率 100% |
-| 测试用例 | 8 周累计 **2394 个**（mock / Xvfb 虚拟屏幕 / Windows 真机 / 真实 LLM / 真实 OCR / GPU） |
+| 测试用例 | 8 周累计 **2410 个**（mock / Xvfb 虚拟屏幕 / Windows 真机 / 真实 LLM / 真实 OCR / GPU） |
 
 ![关键指标](report/week8_assets/fig_evolution.png)
 
@@ -49,7 +49,7 @@ gui_AI_Agent/
 ├── apps/         模拟聊天程序（发消息类任务的客观检查目标）
 ├── data/         ScreenAgent / Mind2Web / WebArena 数据集处理
 ├── docs/         使用手册
-├── tests/        2394 个测试用例、模拟桌面、故障注入、分辨率评测
+├── tests/        2410 个测试用例、模拟桌面、故障注入、分辨率评测
 └── report/       各周报告、测试结果、图表脚本
 ```
 

@@ -36,6 +36,43 @@ def find_font(candidates=None) -> Optional[str]:
     return None
 
 
+def wrap_to_width(text: str, measure, max_width: float, max_lines: int = 2) -> List[str]:
+    """按像素宽度把字幕折成最多 max_lines 行（逐字累加，中文没有空格）；放不下的部分用“…”截断"""
+    text = str(text or "")
+    lines, cur = [], ""
+    for ch in text:
+        if cur and measure(cur + ch) > max_width:
+            lines.append(cur)
+            cur = ch
+            if len(lines) == max_lines:
+                break
+        else:
+            cur += ch
+    else:
+        lines.append(cur)
+        return lines
+    last = lines[-1]
+    while last and measure(last + "…") > max_width:
+        last = last[:-1]
+    lines[-1] = last + "…"
+    return lines
+
+
+def draw_mark(d, state: str, x: float, y: float, size: float, color) -> None:
+    """画步骤状态标记（不依赖字体）：ok 对勾、fail 叉、running 三角形，其他画小圆点"""
+    s = size
+    if state == "ok":
+        d.line([(x, y + s * 0.55), (x + s * 0.4, y + s * 0.95), (x + s, y + s * 0.1)], fill=color, width=max(2, int(s / 6)))
+    elif state == "fail":
+        wd = max(2, int(s / 6))
+        d.line([(x, y), (x + s, y + s)], fill=color, width=wd)
+        d.line([(x, y + s), (x + s, y)], fill=color, width=wd)
+    elif state == "running":
+        d.polygon([(x, y), (x + s, y + s / 2), (x, y + s)], fill=color)
+    else:
+        d.ellipse([x + s * 0.35, y + s * 0.35, x + s * 0.65, y + s * 0.65], fill=color)
+
+
 def step_states(events: List[dict], scene: str, t_rel: float, t0: float) -> List[Tuple[int, str, str]]:
     """某场景到视频时间 t_rel 为止的步骤状态：[(序号, 子任务, 状态)]，状态为 running / ok / fail"""
     steps: Dict[int, list] = {}
@@ -61,7 +98,6 @@ def active_at(items: List[dict], t: float) -> Optional[dict]:
 class Overlay:
     """把字幕 / 场景标签 / 步骤面板画成一张 RGBA 透明图（PIL），再叠加到视频帧上"""
 
-    MARK = {"ok": "✓", "fail": "✗", "running": "▶"}
     COLOR = {"ok": (120, 230, 140), "fail": (255, 120, 110), "running": (255, 220, 120)}
 
     def __init__(self, size: Tuple[int, int], font_path: Optional[str] = None, panel: bool = True,
@@ -96,28 +132,48 @@ class Overlay:
         d = ImageDraw.Draw(img)
         pad = max(6, int(h * 0.012))
         if subtitle:
-            tw = d.textlength(subtitle, font=self.f_sub)
-            bx0, by1 = max(0, (w - tw) / 2 - pad * 2), h - pad * 2
-            by0 = by1 - self.fs_sub - pad * 2
-            d.rounded_rectangle([bx0, by0, min(w, (w + tw) / 2 + pad * 2), by1], radius=pad, fill=(0, 0, 0, 170))
-            d.text(((w - tw) / 2, by0 + pad * 0.7), subtitle, font=self.f_sub, fill=(255, 255, 255, 255))
+            # 按字形实际上下边界排版（PIL 的 text 坐标含字体上留白，直接用字号排版会让第二行贴住框底）
+            top, gh = self._glyph_box(d, self.f_sub)
+            lines = wrap_to_width(subtitle, lambda t: d.textlength(t, font=self.f_sub), w * 0.9, max_lines=2)
+            lh = gh + pad // 2
+            tw = max(d.textlength(t, font=self.f_sub) for t in lines)
+            by1 = h - pad * 2
+            by0 = by1 - (lh * len(lines) - pad // 2) - pad * 1.6
+            d.rounded_rectangle([max(0, (w - tw) / 2 - pad * 2), by0, min(w, (w + tw) / 2 + pad * 2), by1],
+                                radius=pad, fill=(0, 0, 0, 170))
+            for j, t in enumerate(lines):
+                lw = d.textlength(t, font=self.f_sub)
+                d.text(((w - lw) / 2, by0 + pad * 0.8 + j * lh - top), t, font=self.f_sub, fill=(255, 255, 255, 255))
         if scene_label:
             tw = d.textlength(scene_label, font=self.f_small)
             d.rounded_rectangle([pad, pad, pad * 3 + tw, pad * 3 + self.fs_small], radius=pad, fill=(7, 120, 220, 210))
             d.text((pad * 2, pad * 1.6), scene_label, font=self.f_small, fill=(255, 255, 255, 255))
         if key[2]:
+            # 状态标记用图形画（✓ ✗ ▶ 这些符号微软雅黑里没有，2026-12-06 真机成片里显示成了方框）
             shown = list(key[2])[-self.max_panel_steps:]
-            lines = [(f"{self.MARK.get(st, '·')} {i}. {txt[:22]}{'…' if len(txt) > 22 else ''}", st)
-                     for i, txt, st in shown]
-            lh = self.fs_small + pad // 2
-            pw = max(d.textlength(t, font=self.f_small) for t, _ in lines) + pad * 2
+            lines = [(f"{i}. {txt[:22]}{'…' if len(txt) > 22 else ''}", st) for i, txt, st in shown]
+            top, gh = self._glyph_box(d, self.f_small)
+            lh = gh + pad // 2
+            ms = self.fs_small                                   # 标记占的宽度
+            mk = gh * 0.8                                        # 标记边长，与字形同高居中
+            pw = max(d.textlength(t, font=self.f_small) for t, _ in lines) + pad * 3 + ms
             px0 = w - pw - pad
-            d.rounded_rectangle([px0, pad, w - pad, pad * 2 + lh * len(lines)], radius=pad, fill=(20, 20, 20, 170))
+            d.rounded_rectangle([px0, pad, w - pad, pad * 2.5 + lh * len(lines) - pad // 2], radius=pad,
+                                fill=(20, 20, 20, 170))
             for j, (t, st) in enumerate(lines):
-                d.text((px0 + pad, pad * 1.5 + j * lh), t, font=self.f_small, fill=self.COLOR.get(st, (230, 230, 230)))
+                y = pad * 1.75 + j * lh                          # 这一行字形的上边
+                color = self.COLOR.get(st, (230, 230, 230))
+                draw_mark(d, st, px0 + pad, y + (gh - mk) / 2, mk, color)
+                d.text((px0 + pad * 2 + ms, y - top), t, font=self.f_small, fill=color)
         arr = np.asarray(img)
         self._cache[key] = arr
         return arr
+
+    @staticmethod
+    def _glyph_box(d, font) -> Tuple[float, float]:
+        """中文字形相对 text 坐标的上边偏移与高度（用“国Ag”量，含上下伸部）"""
+        x0, y0, x1, y1 = d.textbbox((0, 0), "国Ag", font=font)
+        return y0, max(1, y1 - y0)
 
     @staticmethod
     def blend(frame_rgb, overlay_rgba):

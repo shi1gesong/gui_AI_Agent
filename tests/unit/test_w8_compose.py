@@ -6,7 +6,7 @@ import pytest
 np = pytest.importorskip("numpy")
 pytest.importorskip("PIL")
 
-from demo.compose import Overlay, active_at, compose, find_font, step_states  # noqa: E402
+from demo.compose import Overlay, active_at, compose, draw_mark, find_font, step_states, wrap_to_width  # noqa: E402
 from demo.timeline import Timeline  # noqa: E402
 
 
@@ -195,3 +195,79 @@ def test_compose_missing_video_raises(tmp_path):
 def test_compose_missing_timeline_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         compose(tmp_path, log=lambda *a: None)
+
+
+# ---------------- 字幕折行 / 状态标记（2026-12-06 真机成片问题回归） ----------------
+def _len_measure(t):
+    return len(t) * 10.0
+
+
+@pytest.mark.functional
+def test_wrap_short_text_single_line():
+    assert wrap_to_width("任务成功", _len_measure, 100) == ["任务成功"]
+
+
+@pytest.mark.functional
+def test_wrap_long_text_two_lines():
+    assert wrap_to_width("一二三四五六七八", _len_measure, 50) == ["一二三四五", "六七八"]
+
+
+@pytest.mark.boundary
+def test_wrap_overflow_truncated_with_ellipsis():
+    lines = wrap_to_width("一" * 30, _len_measure, 50, max_lines=2)
+    assert len(lines) == 2 and lines[-1].endswith("…") and all(_len_measure(t) <= 50 for t in lines)
+
+
+@pytest.mark.boundary
+def test_wrap_exact_fit_no_ellipsis():
+    assert wrap_to_width("一" * 10, _len_measure, 50) == ["一" * 5, "一" * 5]
+
+
+@pytest.mark.boundary
+@pytest.mark.parametrize("text", ["", None])
+def test_wrap_empty(text):
+    assert wrap_to_width(text, _len_measure, 50) == [""]
+
+
+@pytest.mark.boundary
+def test_wrap_single_char_wider_than_box_kept():
+    assert len(wrap_to_width("宽", lambda t: 999.0, 50, max_lines=2)) == 1
+
+
+@pytest.mark.functional
+@pytest.mark.parametrize("state", ["ok", "fail", "running", "other"])
+def test_draw_mark_draws_inside_box(state):
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+    draw_mark(ImageDraw.Draw(img), state, 10, 10, 20, (255, 255, 255, 255))
+    a = np.array(img)[:, :, 3]
+    ys, xs = np.nonzero(a)
+    assert len(xs) > 0 and xs.min() >= 8 and xs.max() <= 32 and ys.min() >= 8 and ys.max() <= 32
+
+
+@pytest.mark.functional
+def test_draw_mark_states_differ():
+    from PIL import Image, ImageDraw
+    outs = []
+    for st in ("ok", "fail", "running"):
+        img = Image.new("RGBA", (30, 30), (0, 0, 0, 0))
+        draw_mark(ImageDraw.Draw(img), st, 5, 5, 20, (255, 255, 255, 255))
+        outs.append(np.array(img)[:, :, 3] > 0)
+    assert not (outs[0] == outs[1]).all() and not (outs[1] == outs[2]).all()
+
+
+@pytest.mark.multi_resolution
+@pytest.mark.parametrize("size", [(640, 360), (1280, 720), (1920, 1080)])
+def test_overlay_long_subtitle_stays_inside_frame(size):
+    w, h = size
+    a = Overlay(size, FONT).render("这是一段很长很长的旁白字幕，" * 8, None, [])
+    cols = np.nonzero(a[:, :, 3].max(axis=0))[0]
+    assert cols.min() > 0 and cols.max() < w - 1
+
+
+@pytest.mark.functional
+def test_overlay_long_subtitle_uses_two_lines():
+    short = Overlay((640, 360), FONT).render("短字幕", None, [])
+    long_ = Overlay((640, 360), FONT).render("这是一段很长很长的旁白字幕，" * 8, None, [])
+    rows = lambda a: np.nonzero(a[:, :, 3].max(axis=1))[0]
+    assert (rows(long_).max() - rows(long_).min()) > (rows(short).max() - rows(short).min()) * 1.4
