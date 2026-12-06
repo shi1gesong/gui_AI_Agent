@@ -233,6 +233,18 @@ class TestLLMException:
         with pytest.raises(requests.HTTPError):
             OllamaAPIInterface().generate("x")
 
+    def test_http_404_message_names_model(self, post):
+        """第7周真机：404 只显示 Not Found，看不出是没有这个模型；现在写明模型名和解决办法"""
+        post.resp = FakeResp({"error": "model 'qwen3:8b' not found"}, status=404)
+        with pytest.raises(requests.HTTPError, match="找不到模型「qwen3:8b」.*ollama list"):
+            OllamaAPIInterface(model_name="qwen3:8b").generate("x")
+
+    def test_http_404_non_json_body(self, post):
+        post.resp = FakeResp(status=404, json_error=ValueError("no json"))
+        post.resp.text = "404 page not found"
+        with pytest.raises(requests.HTTPError, match="404 page not found"):
+            OllamaAPIInterface().generate("x")
+
     def test_connection_refused(self, post):
         post.exc = requests.ConnectionError("Connection refused")
         with pytest.raises(requests.ConnectionError):

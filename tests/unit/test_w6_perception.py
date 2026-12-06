@@ -155,10 +155,20 @@ class TestPerceiverV2:
 class TestPerceiverV2MultiRes:
     @pytest.mark.parametrize("dpi", [1.0, 1.25, 1.5, 2.0])
     def test_dpi_roi_coordinates(self, tmp_path, dpi):
-        sim, apps, p = env(tmp_path, dpi=dpi)
+        # 只验证 ROI 坐标换算：关掉第7周的“高缩放先缩小再识别”（缩小会让色块边缘模糊，框差 1~2 个逻辑像素）
+        sim, apps, p = env(tmp_path, dpi=dpi, ocr_downscale=None)
         o = p.perceive()
         b = {e["text"]: e["bbox"] for e in o.elements}["张三"]
         assert abs(b[0] - 110) <= 2 and abs(b[1] - 120) <= 2 and abs(b[2] - 300) <= 2
+
+    @pytest.mark.parametrize("dpi", [1.25, 1.5, 2.0])
+    def test_dpi_roi_coordinates_with_downscale(self, tmp_path, dpi):
+        """第7周：默认开启的先缩小再识别，坐标误差在 4 个逻辑像素以内（控件宽 190 像素，点击中心不受影响）"""
+        sim, apps, p = env(tmp_path, dpi=dpi)
+        o = p.perceive()
+        b = {e["text"]: e["bbox"] for e in o.elements}["张三"]
+        assert p._down == pytest.approx(1 / dpi)
+        assert abs(b[0] - 110) <= 4 and abs(b[1] - 120) <= 4 and abs(b[2] - 300) <= 4 and abs(b[3] - 160) <= 4
 
     @pytest.mark.parametrize("logical", [(1280, 720), (1366, 768), (1920, 1080), (2560, 1440)])
     def test_resolutions(self, tmp_path, logical):

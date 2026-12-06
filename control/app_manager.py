@@ -300,7 +300,22 @@ class AppManager:
                 return {**result, "ok": False, "error": f"{self.open_timeout:g} 秒内没有出现标题含 {keywords} 的窗口"}
             self._activate(win)
             result["window"] = getattr(win, "title", "")
+            self._remember(keywords, win)
         return result
+
+    def _remember(self, keywords, win):
+        """第7周：记住本次打开的是哪个窗口。同名窗口有多个（上次没关掉的旧窗口）时，切换回来要切到这一个"""
+        if not hasattr(self, "_opened"):
+            self._opened = {}
+        self._opened[tuple(_norm(k) for k in keywords)] = _handle(win)
+
+    def _pick(self, keywords, wins):
+        opened = getattr(self, "_opened", {}).get(tuple(_norm(k) for k in keywords))
+        if opened is not None:
+            for w in wins:
+                if _handle(w) == opened:
+                    return w
+        return wins[0]
 
     def _open_url(self, url: str, wait: bool = True) -> dict:
         url = url if url.lower().startswith(("http://", "https://")) else "https://" + url
@@ -327,7 +342,7 @@ class AppManager:
         wins = self.find_windows(keywords)
         if not wins:
             return {"ok": False, "error": f"没有找到标题含 {keywords} 的窗口，无法切换"}
-        w = wins[0]
+        w = self._pick(keywords, wins)
         self._activate(w)
         try:
             w.activate()

@@ -35,6 +35,29 @@ class Plan:
         return {"subtasks": self.subtasks, "source": self.source, "task_ids": self.task_ids, "params": self.params}
 
 
+def strip_tail(s: str) -> str:
+    """去掉指令末尾的句号/感叹号。带消息内容（含冒号）的指令只去掉中文句号：
+    “给李四发送消息：代码已提交!”里的“!”是消息内容的一部分（第7周评估发现会被吞掉）。"""
+    s = (s or "").strip()
+    return s.rstrip("。") if ("：" in s or ":" in s) else s.rstrip("。.!！")
+
+
+# 第7周指令改写测试发现：模板会把“…，再告诉李四…”整段当成消息内容、把“打开计算器后再关闭它”当成程序名。
+# 自由文本参数里夹带了下一步动作时，宁可判定“模板不认识”（交给 LLM 或报错），也不执行错误的动作。
+_EMBEDDED_ACTION_RE = re.compile(r"[，,；;]\s*(?:然后|接着|之后|随后|最后|再|并且?)?\s*"
+                                 r"(?:告诉|通知|给|向|发|打开|启动|关闭|关掉|退出|搜索|搜|查|输入|保存)")
+_APP_JUNK_RE = re.compile(r"后再|然后|之后|再把|再关|并且|[，,；;]|它$")
+
+
+def has_embedded_action(text: str) -> bool:
+    return bool(_EMBEDDED_ACTION_RE.search(text or ""))
+
+
+def _quoted(raw: str) -> bool:
+    raw = (raw or "").strip()
+    return bool(raw) and bool(re.match(_Q, raw[0]))
+
+
 def _strip_quotes(s: str) -> str:
     return re.sub(rf"^{_Q}+|{_Q}+$", "", (s or "").strip()).strip()
 
@@ -48,7 +71,7 @@ class RulePlanner:
     OPEN_BROWSER_RE = re.compile(r"^(?:请)?(?:帮我)?(?:打开|启动|运行)(?:一下)?(?:默认的?)?(?:浏览器|网页浏览器)$")
     MESSAGE_RES = [
         re.compile(rf"^(?:请)?(?:(?:用|在)(?P<app>.+?)(?:里|中|上)?)?\s*(?:给|向)\s*(?P<to>[^\s，,：:{_Q[1:-1]}]+?)\s*"
-                   rf"发(?:送)?(?:一条|个)?(?:消息|信息|微信)?\s*(?:说)?\s*[:：，,]?\s*(?P<msg>.+?)\s*$"),
+                   rf"发(?:送)?(?:一条|一个|个|条)?(?:消息|信息|微信)?\s*(?:说)?\s*[:：，,]?\s*(?P<msg>.+?)\s*$"),
         re.compile(rf"^(?:请)?(?:(?:用|在)(?P<app>.+?)(?:里|中|上)?)?\s*发(?:送)?(?:一条)?(?:消息|信息)\s*"
                    rf"[“\"']?(?P<msg>[^”\"']+?)[”\"']?\s*给\s*(?P<to>[^\s，,：:]+?)\s*$"),
         re.compile(rf"^(?:请)?(?:(?:用|在)(?P<app>.+?)(?:里|中|上)?)?\s*发(?:送)?(?:消息|信息)给\s*(?P<to>[^\s，,：:]+?)\s*"
@@ -95,7 +118,7 @@ class RulePlanner:
 
     # ---- 匹配 ----
     def match_one(self, text: str) -> Optional[Plan]:
-        t = (text or "").strip().rstrip("。.!！")
+        t = strip_tail(text)
         if not t:
             return None
         if self.OPEN_BROWSER_RE.match(t):
@@ -104,6 +127,8 @@ class RulePlanner:
             m = rx.match(t)
             if m:
                 to, msg = _strip_quotes(m.group("to")), _strip_quotes(m.group("msg"))
+                if not _quoted(m.group("msg")) and has_embedded_action(msg):
+                    return None
                 if to and msg and msg not in ("消息", "信息", "微信", "一条消息", "条消息", "息"):
                     app = _strip_quotes(m.group("app") or "") or None
                     return Plan(self.send_message(to, msg, app), "template:send_message", ["send_message"],
@@ -111,6 +136,8 @@ class RulePlanner:
         m = self.SEARCH_RE.match(t)
         if m and _strip_quotes(m.group("q")):
             q = _strip_quotes(m.group("q"))
+            if not _quoted(m.group("q")) and has_embedded_action(q):
+                return None
             return Plan(self.search(q), "template:search", ["search"], {"query": q})
         m = self.OPEN_FILE_RE.match(t)
         if m:
@@ -119,10 +146,14 @@ class RulePlanner:
         m = self.CLOSE_RE.match(t)
         if m:
             app = _strip_quotes(m.group("app"))
+            if _APP_JUNK_RE.search(app):
+                return None
             return Plan(self.close_app(app), "template:close_app", ["close_app"], {"app": app})
         m = self.OPEN_APP_RE.match(t)
         if m:
             app = _strip_quotes(m.group("app"))
+            if _APP_JUNK_RE.search(app):
+                return None
             if self.app_resolver is None or self.app_resolver(app):
                 return Plan(self.open_app(app), "template:open_app", ["open_app"], {"app": app})
         return None

@@ -101,6 +101,15 @@ class OllamaAPIInterface(BaseLLMInterface):
             payload["options"] = {"temperature": float(self.temperature)}
 
         resp = requests.post(f"{self.base_url}/api/generate", json=payload, timeout=self.timeout)
+        if resp.status_code == 404:
+            # 第7周真机：Ollama 返回 404 = 本机没有这个模型（服务本身是通的），原来只显示“404 Not Found”看不出原因
+            try:
+                detail = resp.json().get("error", "")
+            except ValueError:
+                detail = resp.text[:200]
+            raise requests.HTTPError(f"Ollama 找不到模型「{self.model_name}」（{detail or '404'}）。"
+                               f"请在命令行运行 ollama list 查看已有模型，"
+                               f"用 ollama pull {self.model_name} 下载，或 set OLLAMA_MODEL=已有的模型名", response=resp)
         resp.raise_for_status()
         return resp.json().get("response", "")
 

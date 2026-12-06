@@ -28,10 +28,10 @@ from dataclasses import dataclass, field
 from typing import Callable, List, Optional
 
 try:
-    from .planner import Plan, RulePlanner, _strip_quotes
+    from .planner import Plan, RulePlanner, _strip_quotes, strip_tail
     from .verifier import Postcondition
 except ImportError:
-    from planner import Plan, RulePlanner, _strip_quotes
+    from planner import Plan, RulePlanner, _strip_quotes, strip_tail
     from verifier import Postcondition
 
 try:
@@ -122,7 +122,7 @@ def _starts_with_verb(s: str) -> bool:
 
 def split_clauses(instruction: str) -> List[str]:
     masked, restore = mask_quotes((instruction or "").strip())
-    masked = masked.strip().rstrip("。.!！")
+    masked = strip_tail(masked)
     masked = re.sub(r"(?<=\S)\s*([①②③④⑤⑥⑦⑧⑨⑩])", r"；\1", masked)   # “①打开A②关闭A”：编号前补分隔
     parts = [p for p in _NUM_RE.split(masked) if p and p.strip()]
     out = []
@@ -200,7 +200,7 @@ class Decomposer:
 
     # ---- 单段匹配（带上下文） ----
     def match_clause(self, clause: str, ctx: dict) -> Optional[Goal]:
-        c = clause.strip().rstrip("。.!！")
+        c = strip_tail(clause)
         w = self.rule._w
         cur_app, cur_kw = ctx.get("app"), ctx.get("app_keywords") or []
 

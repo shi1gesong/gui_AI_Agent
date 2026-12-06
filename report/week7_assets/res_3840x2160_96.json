@@ -1,0 +1,104 @@
+{
+ "config": "3840x2160@96",
+ "screen": "3840x2160",
+ "dpi": 96,
+ "scale": 1.0,
+ "window": [
+  20,
+  20,
+  900,
+  600
+ ],
+ "full": {
+  "sec": 12.27,
+  "n_items": 8,
+  "targets": 7,
+  "exact": 7,
+  "match": 7,
+  "missed": [],
+  "mean_conf": 0.909
+ },
+ "roi": {
+  "sec": 1.85,
+  "n_items": 8,
+  "targets": 7,
+  "exact": 6,
+  "match": 7,
+  "missed": [],
+  "mean_conf": 0.916
+ },
+ "e2e": [
+  {
+   "task": "W09",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 12.9,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W10",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 13.1,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W11",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 12.9,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W15",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 23.7,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W09",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 13.2,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W10",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 13.4,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W11",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 13.6,
+   "retries": 0,
+   "error": ""
+  },
+  {
+   "task": "W15",
+   "success": true,
+   "check_ok": true,
+   "agent_ok": true,
+   "sec": 25.0,
+   "retries": 0,
+   "error": ""
+  }
+ ]
+}

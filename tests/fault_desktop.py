@@ -218,7 +218,8 @@ class FaultyDesktop:
             els.append((line, [ox + 240, oy + 110 + 40 * i, ox + 700, oy + 140 + 40 * i]))
         els.append(("消息内容", [ox + 230, oy + 500, ox + 330, oy + 540]))
         if c["text"]:
-            els.append((c["text"], [ox + 350, oy + 505, ox + 350 + 24 * len(c["text"]), oy + 535]))
+            # 输入框宽度有限：长文字在框内截断（第7周 W11 长消息时文字块曾盖住“发送”按钮）
+            els.append((c["text"], [ox + 350, oy + 505, min(ox + 695, ox + 350 + 24 * len(c["text"])), oy + 535]))
         els.append(("发送", [ox + 720, oy + 500, ox + 800, oy + 540]))
         return els
 

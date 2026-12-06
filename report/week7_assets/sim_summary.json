@@ -1,0 +1,224 @@
+{
+ "rows": 1440,
+ "by_engine": {
+  "v1": {
+   "n": 720,
+   "success": 594,
+   "success_rate": 0.825,
+   "avg_sec": 3.5983333333333336,
+   "avg_sec_success": 3.55959595959596,
+   "step_error_rate": 0.06,
+   "runs_with_error": 0.16666666666666666,
+   "false_success": 12,
+   "avg_retries": 0.16666666666666666,
+   "avg_steps": 5.25
+  },
+  "v2": {
+   "n": 720,
+   "success": 714,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.231944444444444,
+   "avg_sec_success": 4.221288515406163,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  }
+ },
+ "v2_by_level": {
+  "L1": {
+   "n": 216,
+   "success": 216,
+   "success_rate": 1.0,
+   "avg_sec": 2.0,
+   "avg_sec_success": 2.0,
+   "step_error_rate": 0.0,
+   "runs_with_error": 0.0,
+   "false_success": 0,
+   "avg_retries": 0.0,
+   "avg_steps": 2.0
+  },
+  "L2": {
+   "n": 252,
+   "success": 252,
+   "success_rate": 1.0,
+   "avg_sec": 3.791269841269841,
+   "avg_sec_success": 3.791269841269841,
+   "step_error_rate": 0.013333333333333334,
+   "runs_with_error": 0.047619047619047616,
+   "false_success": 0,
+   "avg_retries": 0.07142857142857142,
+   "avg_steps": 5.285714285714286
+  },
+  "L3": {
+   "n": 252,
+   "success": 246,
+   "success_rate": 0.9761904761904762,
+   "avg_sec": 6.585714285714285,
+   "avg_sec_success": 6.612195121951219,
+   "step_error_rate": 0.06082725060827251,
+   "runs_with_error": 0.23809523809523808,
+   "false_success": 0,
+   "avg_retries": 0.5714285714285714,
+   "avg_steps": 9.214285714285714
+  }
+ },
+ "v2_by_app": {
+  "浏览器": {
+   "n": 108,
+   "success": 108,
+   "success_rate": 1.0,
+   "avg_sec": 3.466666666666667,
+   "avg_sec_success": 3.466666666666667,
+   "step_error_rate": 0.0,
+   "runs_with_error": 0.0,
+   "false_success": 0,
+   "avg_retries": 0.0,
+   "avg_steps": 4.0
+  },
+  "计算器": {
+   "n": 108,
+   "success": 108,
+   "success_rate": 1.0,
+   "avg_sec": 2.3333333333333335,
+   "avg_sec_success": 2.3333333333333335,
+   "step_error_rate": 0.0,
+   "runs_with_error": 0.0,
+   "false_success": 0,
+   "avg_retries": 0.0,
+   "avg_steps": 2.6666666666666665
+  },
+  "记事本": {
+   "n": 36,
+   "success": 36,
+   "success_rate": 1.0,
+   "avg_sec": 2.0,
+   "avg_sec_success": 2.0,
+   "step_error_rate": 0.0,
+   "runs_with_error": 0.0,
+   "false_success": 0,
+   "avg_retries": 0.0,
+   "avg_steps": 2.0
+  },
+  "文件": {
+   "n": 108,
+   "success": 108,
+   "success_rate": 1.0,
+   "avg_sec": 2.8000000000000003,
+   "avg_sec_success": 2.8000000000000003,
+   "step_error_rate": 0.0,
+   "runs_with_error": 0.0,
+   "false_success": 0,
+   "avg_retries": 0.0,
+   "avg_steps": 4.333333333333333
+  },
+  "聊天": {
+   "n": 252,
+   "success": 246,
+   "success_rate": 0.9761904761904762,
+   "avg_sec": 4.403174603174603,
+   "avg_sec_success": 4.376422764227642,
+   "step_error_rate": 0.09608540925266904,
+   "runs_with_error": 0.2619047619047619,
+   "false_success": 0,
+   "avg_retries": 0.6190476190476191,
+   "avg_steps": 6.071428571428571
+  },
+  "跨应用": {
+   "n": 108,
+   "success": 108,
+   "success_rate": 1.0,
+   "avg_sec": 8.672222222222222,
+   "avg_sec_success": 8.672222222222222,
+   "step_error_rate": 0.004608294930875576,
+   "runs_with_error": 0.05555555555555555,
+   "false_success": 0,
+   "avg_retries": 0.05555555555555555,
+   "avg_steps": 12.0
+  }
+ },
+ "v2_by_config": {
+  "1280x720@1.0": {
+   "n": 120,
+   "success": 119,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.233333333333333,
+   "avg_sec_success": 4.222689075630252,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  },
+  "1366x768@1.0": {
+   "n": 120,
+   "success": 119,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.233333333333333,
+   "avg_sec_success": 4.222689075630252,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  },
+  "1920x1080@1.0": {
+   "n": 120,
+   "success": 119,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.233333333333333,
+   "avg_sec_success": 4.222689075630252,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  },
+  "1920x1080@1.25": {
+   "n": 120,
+   "success": 119,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.229166666666667,
+   "avg_sec_success": 4.218487394957983,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  },
+  "2560x1440@1.0": {
+   "n": 120,
+   "success": 119,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.233333333333333,
+   "avg_sec_success": 4.222689075630252,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  },
+  "3840x2160@1.5": {
+   "n": 120,
+   "success": 119,
+   "success_rate": 0.9916666666666667,
+   "avg_sec": 4.229166666666667,
+   "avg_sec_success": 4.218487394957983,
+   "step_error_rate": 0.03954802259887006,
+   "runs_with_error": 0.1,
+   "false_success": 0,
+   "avg_retries": 0.225,
+   "avg_steps": 5.675
+  }
+ },
+ "v2_error_classes": {
+  "target_not_found": 126,
+  "no_effect": 30,
+  "perception": 12
+ },
+ "v1_error_classes": {
+  "target_not_found": 210,
+  "perception": 24
+ }
+}
