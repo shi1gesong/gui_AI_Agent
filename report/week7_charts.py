@@ -5,6 +5,7 @@
   sim_cases.csv           tests/benchmark_eval.py 的模拟桌面评测（20 任务 × 6 显示配置 × clean/noisy × v1/v2）
   resolution_real.json    tests/xvfb_resolution_eval.py 的真实 EasyOCR 分辨率/缩放实验
   real_*.csv              真机 python -m agent.eval_tasks 的 results.csv（复制进来，文件名以 real_ 开头）
+  real_by_task.csv        或者：真机 summary.md 里“按任务”表整理成的汇总（engine,task,level,app,runs,success,avg_sec）
 输出：report/week7_assets/fig*.png
 
 运行：python report/week7_charts.py
@@ -234,13 +235,24 @@ def fig_real(plt, rows, out):
         _grid(ax)
     axes[0].set_ylim(0, 1.15)
     axes[0].yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-    axes[0].set_title("Windows 真机：任务成功率", loc="left")
-    axes[1].set_title("Windows 真机：平均执行时间", loc="left")
+    axes[0].set_title("Windows 真机：任务成功率", loc="left", pad=28)
+    axes[1].set_title("Windows 真机：平均执行时间", loc="left", pad=28)
     axes[1].set_ylabel("秒")
     if len(engines) > 1:
         axes[0].legend(frameon=False, loc="lower right", bbox_to_anchor=(1, 1.0), ncols=2)
     fig.savefig(out)
     plt.close(fig)
+    return out
+
+
+def expand_by_task(path: Path):
+    """按任务汇总表 → 每次运行一行（耗时用该任务的平均值；只用于按难度求成功率与平均耗时，结果与逐条数据一致）"""
+    with open(path, encoding="utf-8-sig") as f:
+        out = []
+        for r in csv.DictReader(f):
+            n, ok = int(r["runs"]), int(r["success"])
+            out += [{"engine": r["engine"], "task": r["task"], "level": r["level"], "app": r.get("app", ""),
+                     "success": i < ok, "sec": float(r["avg_sec"])} for i in range(n)]
     return out
 
 
@@ -261,9 +273,12 @@ def make_all(assets: Path = ASSETS):
     if res.exists():
         made += fig_resolution(plt, json.loads(res.read_text(encoding="utf-8")), assets / "fig6_ocr_time_by_resolution.png",
                                assets / "fig7_accuracy_by_resolution.png")
-    real = sorted(assets.glob("real_*.csv"))
-    if real:
-        rows = [r for p in real for r in read_csv(p)]
+    real = sorted(p for p in assets.glob("real_*.csv") if p.name != "real_by_task.csv")
+    rows = [r for p in real for r in read_csv(p)]
+    agg = assets / "real_by_task.csv"
+    if agg.exists():
+        rows += expand_by_task(agg)
+    if rows:
         made.append(fig_real(plt, rows, assets / "fig8_real_device.png"))
     return [m for m in made if m]
 
