@@ -39,6 +39,7 @@ except ImportError:
 
 @dataclass
 class TrainConfig:
+    """LoRA 训练配置：模型、数据、轮数、学习率、批大小、梯度累积、LoRA 秩、图像像素范围、量化…"""
     model: str = DEFAULT_MODEL
     data_dir: str = "data_cache/sft"
     out: str = "outputs/lora_qwen2vl_2b"
@@ -67,6 +68,7 @@ class TrainConfig:
     extra: dict = field(default_factory=dict)
 
     def validate(self):
+        """检查配置是否合理（正整数、学习率范围、像素范围），不合理抛 ValueError"""
         if self.epochs <= 0 or self.batch_size <= 0 or self.grad_accum <= 0:
             raise ValueError("epochs / batch_size / grad_accum 必须为正整数")
         if not (0 < self.lr < 1):
@@ -90,6 +92,7 @@ def lr_lambda_factory(total_steps: int, warmup_steps: int) -> Callable[[int], fl
 
 
 def batches(rows: List[dict], batch_size: int, rng: Optional[random.Random] = None) -> List[List[dict]]:
+    """把样本切成批；给 rng 时先打乱顺序"""
     idx = list(range(len(rows)))
     if rng is not None:
         rng.shuffle(idx)
@@ -140,6 +143,7 @@ def evaluate_loss(model, collator, rows: List[dict], batch_size: int = 1) -> flo
 
 def run_training(cfg: TrainConfig, model, processor, train_rows: List[dict], val_rows: List[dict],
                  log: Callable = print, save: bool = True) -> dict:
+    """训练循环：梯度累积 + 余弦学习率 + 每轮验证，保存验证损失最低的适配器到 out/best"""
     import torch
     cfg.validate()
     if not train_rows:
@@ -241,6 +245,7 @@ def _save_adapter(model, processor, path: Path):
 
 
 def load_rows(data_dir: str, split: str, limit: int = 0) -> List[dict]:
+    """读取某个集合的样本，跳过截图不存在的样本"""
     path = Path(data_dir) / f"{split}.jsonl"
     if not path.exists():
         raise FileNotFoundError(f"找不到 {path}，请先运行 python -m finetune.build_dataset --prepare")
@@ -249,6 +254,7 @@ def load_rows(data_dir: str, split: str, limit: int = 0) -> List[dict]:
 
 
 def parse_args(argv=None) -> TrainConfig:
+    """解析命令行参数为 TrainConfig"""
     d = TrainConfig()
     ap = argparse.ArgumentParser(description="多模态模型 LoRA 微调（GUI 动作生成）")
     ap.add_argument("--model", default=d.model, help="HuggingFace 模型名或本地路径")
@@ -285,6 +291,7 @@ def parse_args(argv=None) -> TrainConfig:
 
 
 def main(argv=None):
+    """命令行入口：python -m finetune.train_lora [--epochs 3] [--lr 2e-4] [--lora-r 16] ..."""
     cfg = parse_args(argv)
     train_rows = load_rows(cfg.data_dir, "train", cfg.limit_train)
     val_rows = load_rows(cfg.data_dir, "val", cfg.limit_val)

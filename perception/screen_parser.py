@@ -24,6 +24,7 @@ except ImportError:  # 把 perception/ 单独加入 sys.path 时
 
 @dataclass
 class Observation:
+    """一次感知的结果：OCR 元素（坐标已换算为鼠标逻辑坐标）、截图路径、截图 / 逻辑尺寸、缩放比例、耗时"""
     elements: List[dict]
     screenshot_path: Optional[str] = None
     image_size: Tuple[int, int] = (0, 0)
@@ -42,9 +43,11 @@ class Observation:
         return ctx
 
     def texts(self) -> List[str]:
+        """所有元素的文字列表"""
         return [e["text"] for e in self.elements]
 
     def summary(self) -> dict:
+        """简要信息（截图路径、元素数、过滤数、缓存命中、ROI 窗口、耗时），写入运行日志"""
         return {"screenshot": self.screenshot_path, "elements": len(self.elements), "raw": self.raw_count,
                 **({"filtered_out": self.extra["filtered_out"]} if "filtered_out" in self.extra else {}),
                 **({"cache": self.extra["cache"], "ocr_area_ratio": self.extra.get("ocr_area_ratio")}
@@ -61,6 +64,10 @@ def _default_logical_size():
 
 
 class ScreenPerceiver:
+    """感知管线 v1.0：截图 → OCR → 过滤低置信度 → 像素坐标换算成鼠标逻辑坐标（处理 Windows DPI 缩放）。
+
+    截图是物理像素（如 2560×1440），pyautogui 用逻辑坐标；缩放 150% 时两者差 1.5 倍，不换算会点偏。
+    """
     def __init__(self, capture=None, ocr=None, min_confidence: float = 0.3, monitor_index: int = 1,
                  logical_size_fn: Optional[Callable[[], Tuple[int, int]]] = None,
                  offset: Tuple[int, int] = (0, 0), max_elements: int = 300,
@@ -87,6 +94,7 @@ class ScreenPerceiver:
     # ---- 纯函数部分（便于单元测试） ----
     @staticmethod
     def compute_scale(image_size, logical_size) -> Tuple[float, float]:
+        """截图尺寸 / 逻辑屏幕尺寸 = 每个方向的缩放比例；尺寸无效时抛 ValueError"""
         iw, ih = image_size
         lw, lh = logical_size
         if min(iw, ih, lw, lh) <= 0:
@@ -130,6 +138,7 @@ class ScreenPerceiver:
 
     # ---- 真正截图 + OCR ----
     def perceive(self) -> Observation:
+        """截图并识别全屏，返回 Observation"""
         if self.capture is None or self.ocr is None:
             raise RuntimeError("ScreenPerceiver 需要 capture（截图）和 ocr（文字识别）两个组件")
         t0 = time.time()
@@ -202,6 +211,7 @@ class StaticPerceiver:
         self.calls = 0
 
     def perceive(self) -> Observation:
+        """返回预先给定的元素（测试用）；frames 有多帧时每次调用依次返回下一帧"""
         self.calls += 1
         if self.frames:
             els = self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]

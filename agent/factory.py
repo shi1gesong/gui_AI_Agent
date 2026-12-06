@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 @dataclass
 class AgentConfig:
+    """组装 Agent 所需的全部配置（规划 / 决策模式、LLM、OCR、VLM、引擎 v1/v2、感知优化开关、时间预算…）"""
     planner: str = "auto"           # auto / rule / llm
     act_mode: str = "hybrid"        # hybrid / llm / rule
     reflect_mode: str = "auto"      # auto / llm / rule
@@ -51,6 +52,7 @@ class NullOCR:
     """vlm 模式不需要 OCR 元素：返回空列表，只保留截图"""
 
     def detect(self, image_path: str):
+        """不做识别，返回空列表（--ocr none 时使用，只能执行不需要看屏幕的子任务）"""
         return []
 
 
@@ -62,6 +64,7 @@ class LazyOCR:
         self._detector = None
 
     def detect(self, image_path: str):
+        """第一次调用时才加载 OCR 引擎（EasyOCR 加载要 10~30 秒），之后直接识别"""
         if self._detector is None:
             from perception.ocr_detector import OCRDetector
             print(f"[感知] 正在加载 OCR 引擎 {self.engine}（首次约 10~30 秒）...")
@@ -70,6 +73,7 @@ class LazyOCR:
 
 
 def default_run_dir(base: str = "runs") -> Path:
+    """本次运行的输出目录：runs/年月日_时分秒（截图、事件日志、状态文件都写在这里）"""
     stamp = time.strftime("%Y%m%d_%H%M%S")
     return REPO_ROOT / base / stamp
 

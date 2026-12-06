@@ -33,6 +33,7 @@ DEFAULT_LOG = Path(tempfile.gettempdir()) / "gui_agent_mock_chat.jsonl"
 
 
 def pick_font():
+    """选择能显示中文的字体：Windows 用微软雅黑，Linux 选已安装的 Noto / 文泉驿等"""
     if sys.platform.startswith("win"):
         return "Microsoft YaHei"
     try:
@@ -51,6 +52,11 @@ POPUP_TEXT = "网络连接已恢复"
 
 
 class MockChatApp:
+    """模拟聊天程序（Tk）：左侧联系人、右侧消息区、底部“消息内容”输入框和“发送”按钮。
+
+    每次发送写一行 JSON 到日志，测试据此客观判断消息是否发对人、发对内容、有没有多发。
+    支持 --load-delay（联系人延迟加载）、--popup-on-select / --popup-after（弹窗干扰），用于鲁棒性测试。
+    """
     def __init__(self, root, log_path, layout_path=None, load_delay: float = 0.0, popup_on_select: bool = False):
         self.root, self.log_path, self.layout_path = root, Path(log_path), layout_path
         self.current = None
@@ -100,6 +106,7 @@ class MockChatApp:
         root.after(500, self.dump_layout)
 
     def load_contacts(self):
+        """显示联系人列表（慢加载模式下延迟调用）"""
         if self.loading is not None:
             self.loading.destroy()
             self.loading = None
@@ -139,6 +146,7 @@ class MockChatApp:
         self.root.after(100, self.dump_layout)
 
     def close_popup(self):
+        """关闭干扰弹窗"""
         if self.popup is None:
             return
         try:
@@ -151,6 +159,7 @@ class MockChatApp:
         self.root.after(100, self.dump_layout)
 
     def select(self, name):
+        """选中联系人：高亮、更新标题、光标移到输入框"""
         self.current = name
         for n, w in self.contact_widgets.items():
             w.configure(bg="#07c160" if n == name else "#2e2e2e")
@@ -163,6 +172,7 @@ class MockChatApp:
         self.root.after(100, self.dump_layout)
 
     def send(self):
+        """发送输入框中的消息并写日志；没选联系人或内容为空时只提示、记录错误"""
         text = self.entry.get().strip()
         if not self.current:
             self.status.configure(text="请先选择联系人")
@@ -226,6 +236,7 @@ class MockChatApp:
 
 
 def main(argv=None):
+    """命令行入口：python apps/mock_chat.py [--log 日志] [--load-delay 秒] [--popup-after 秒]"""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("--log", default=os.environ.get("GUI_AGENT_CHAT_LOG", str(DEFAULT_LOG)))
     ap.add_argument("--layout", default=None)

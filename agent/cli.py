@@ -29,6 +29,7 @@ if str(REPO_ROOT) not in sys.path:
 
 
 def build_parser():
+    """构造命令行参数（指令、预置任务、只规划、引擎、决策模式、OCR、VLM、监控目录…）"""
     ap = argparse.ArgumentParser(prog="python -m agent.cli", description="GUI Agent v1.0：用自然语言操作电脑桌面")
     ap.add_argument("instruction", nargs="*", help="要执行的指令；不填进入交互模式")
     ap.add_argument("--task", default=None, help="执行预置基础任务 T1~T5")
@@ -60,6 +61,7 @@ def build_parser():
 
 
 def make_config(args):
+    """把命令行参数转换成 AgentConfig，交给 agent.factory.build_agent"""
     from agent.factory import AgentConfig
     cfg = AgentConfig(planner=args.planner, act_mode=args.act, use_llm=not args.no_llm, think=bool(args.think),
                       ocr_engine=args.ocr, dry_run=args.dry_run, step_retries=args.retries,
@@ -82,6 +84,7 @@ def _all_tasks():
 
 
 def resolve_task(task_id: str):
+    """按编号（T1~T5 / C1~C6）查找预置任务，找不到时退出并列出可用编号"""
     for t in _all_tasks():
         if t.id.upper() == str(task_id).upper():
             return t
@@ -89,6 +92,7 @@ def resolve_task(task_id: str):
 
 
 def plan_only(args, instruction: str) -> int:
+    """--plan-only：只打印规划 / 任务分解结果，不截图、不动鼠标"""
     from agent.planner import HybridPlanner, RulePlanner
     from control.app_manager import AppManager
     llm_plan = None
@@ -132,6 +136,7 @@ def plan_only(args, instruction: str) -> int:
 
 
 def main(argv=None) -> int:
+    """命令行入口：python -m agent.cli [指令]；不带指令进入交互模式。返回值 0 = 成功"""
     args = build_parser().parse_args(argv)
     if args.list_tasks:
         for t in _all_tasks():

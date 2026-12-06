@@ -42,10 +42,12 @@ C6_MESSAGE = ("张三", "弹窗测试通过")
 
 
 def work_dir_default() -> Path:
+    """复杂任务的默认工作目录（系统临时目录下的 gui_agent_week4）"""
     return Path(tempfile.gettempdir()) / "gui_agent_week4"
 
 
 def note_path(ctx: TaskContext) -> Path:
+    """C1 记事本任务使用的笔记文件路径"""
     return ctx.work_dir / NOTE_FILE_NAME
 
 
@@ -56,6 +58,7 @@ def _sent(ctx, to, text) -> bool:
 
 
 def make_check_messages(pairs):
+    """生成检查器：pairs 中每个 (联系人, 内容) 都在聊天日志里有发送记录"""
     def check(ctx: TaskContext):
         miss = [(to, t) for to, t in pairs if not _sent(ctx, to, t)]
         got = [(r.get("to"), r.get("text")) for r in read_chat_log(ctx.chat_log) if r.get("event") == "send"]
@@ -64,6 +67,7 @@ def make_check_messages(pairs):
 
 
 def check_note_saved(ctx: TaskContext):
+    """C1 检查器：笔记文件已保存目标内容，且编辑窗口已关闭"""
     p = note_path(ctx)
     content = p.read_text(encoding="utf-8-sig", errors="replace") if p.exists() else ""
     saved = _norm(NOTE_TEXT) in _norm(content)
@@ -75,6 +79,7 @@ def check_note_saved(ctx: TaskContext):
 
 
 def check_search_and_message(ctx: TaskContext):
+    """C3 检查器：浏览器完成了搜索，并且通知消息已发出"""
     titles = [w.title for w in ctx.apps.find_windows(BROWSER_TITLES)]
     s_ok = any(_norm(C3_QUERY) in _norm(t) for t in titles)
     m_ok = _sent(ctx, *C3_MESSAGE)
@@ -82,6 +87,7 @@ def check_search_and_message(ctx: TaskContext):
 
 
 def check_c4(ctx: TaskContext):
+    """C4 检查器：消息已发送，并且计算器已关闭"""
     m_ok = _sent(ctx, *C4_MESSAGE)
     left = [w.title for w in ctx.apps.find_windows(CALC_TITLES)]
     return m_ok and not left, f"消息{'已发送' if m_ok else '未发送'}，" + ("计算器已关闭" if not left else f"计算器仍在: {left}")
@@ -89,22 +95,26 @@ def check_c4(ctx: TaskContext):
 
 # ---------------- setup / teardown ----------------
 def setup_note(ctx: TaskContext):
+    """C1 准备：创建空的笔记文件"""
     ctx.work_dir.mkdir(parents=True, exist_ok=True)
     note_path(ctx).write_text("", encoding="utf-8")
 
 
 def teardown_note(ctx: TaskContext):
+    """C1 清理：笔记窗口还开着就关掉"""
     if ctx.apps.find_windows([NOTE_FILE_NAME]):
         ctx.apps.close(NOTE_FILE_NAME)
 
 
 def setup_chat(ctx: TaskContext, args=()):
+    """准备模拟聊天：清空日志，并设置启动参数（如 --load-delay 慢加载、--popup-after 弹窗干扰）"""
     ctx.chat_log.parent.mkdir(parents=True, exist_ok=True)
     ctx.chat_log.write_text("", encoding="utf-8")
     ctx.apps.mock_chat_args = list(args)
 
 
 def teardown_chat(ctx: TaskContext):
+    """清理模拟聊天：恢复默认启动参数，关闭聊天窗口和它弹出的“系统通知”"""
     ctx.apps.mock_chat_args = []
     for t in ("模拟聊天", "系统通知"):
         try:
@@ -115,12 +125,14 @@ def teardown_chat(ctx: TaskContext):
 
 
 def teardown_chat_calc(ctx: TaskContext):
+    """清理模拟聊天和计算器"""
     teardown_chat(ctx)
     if ctx.apps.find_windows(CALC_TITLES):
         ctx.apps.close("计算器")
 
 
 def build_complex_tasks(work_dir: Optional[Path] = None):
+    """构造第6周 6 个复杂 / 干扰任务 C1~C6（多步、跨程序、慢加载、弹窗）"""
     wd = Path(work_dir) if work_dir else work_dir_default()
     note = wd / NOTE_FILE_NAME
     (to1, m1), (to2, m2) = C2_MESSAGES
@@ -141,6 +153,7 @@ def build_complex_tasks(work_dir: Optional[Path] = None):
 
 
 def main(argv=None):
+    """命令行入口：python -m agent.complex_tasks [--only C1,C5] [--repeat 3] [--engine v1|v2]"""
     from agent.factory import AgentConfig, build_agent
 
     ap = argparse.ArgumentParser(description="第6周复杂任务 / 干扰任务批量测试（会真实操作鼠标键盘）")

@@ -13,6 +13,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 class OCRDetector:
+    """OCR 文字识别：统一封装 EasyOCR / PaddleOCR。
+
+    detect(image_path) -> [{"text", "bbox": [x1, y1, x2, y2], "confidence"}]，坐标为截图像素坐标。
+    """
     def __init__(self, engine: Literal["easyocr", "paddleocr"] = "easyocr", lang: str = "ch"):
         self.engine_name = engine
         if engine == "easyocr":

@@ -23,6 +23,7 @@ LONG_TEXT_RATIO = 0.4
 
 
 def normalize_text(s) -> str:
+    """文字归一化：全角转半角（NFKC）、去掉标点和空白、转小写，用于模糊匹配"""
     s = unicodedata.normalize("NFKC", str(s or ""))
     return _PUNCT_RE.sub("", s).lower()
 
@@ -62,6 +63,7 @@ def match_score(target: str, text: str) -> float:
 
 
 def bbox_center(bbox: Sequence) -> Optional[Tuple[int, int]]:
+    """边框 [x1, y1, x2, y2] 的中心点；格式不对返回 None"""
     if not bbox or len(bbox) != 4:
         return None
     try:
@@ -83,11 +85,17 @@ def scale_point(point: Tuple[float, float], scale: Tuple[float, float] = (1.0, 1
 
 
 class Grounder:
+    """元素定位（grounding）：把“点击发送”里的目标文字匹配到 OCR 识别出的元素上，得到点击坐标。
+
+    打分（match_score）：完全一致 1.0；只差 OCR 形近字（如 王/壬）0.95；包含关系 0.7~0.95（目标只是长段文字的一小部分时降到 0.45）；
+    否则按序列相似度。低于 min_score 视为找不到。
+    """
     def __init__(self, min_score: float = 0.6, min_confidence: float = 0.0):
         self.min_score = min_score
         self.min_confidence = min_confidence
 
     def rank(self, target: str, elements: List[dict]) -> List[Tuple[float, dict]]:
+        """按与 target 的匹配分数从高到低返回 [(分数, 元素)]，已过滤低置信度和低分元素"""
         scored = []
         for e in elements or []:
             if not isinstance(e, dict):

@@ -71,15 +71,22 @@ class PyGetWindowProvider:
     """真实窗口枚举（Windows 上 pyautogui 自带 pygetwindow）"""
 
     def all_windows(self):
+        """所有标题非空的顶层窗口（Windows 下由 pygetwindow 提供）"""
         import pygetwindow as gw
         return [w for w in gw.getAllWindows() if (w.title or "").strip()]
 
     def active_window(self):
+        """当前前台窗口"""
         import pygetwindow as gw
         return gw.getActiveWindow()
 
 
 class AppManager:
+    """程序管理：按名字打开 / 关闭 / 切换程序，查询窗口。
+
+    名字可以是中文别名（“浏览器”“计算器”“记事本”“模拟聊天”）、文件路径或网址；打开后等待窗口出现才返回，
+    关闭先礼貌地关窗口、超时再强制结束。所有系统调用都可注入替身，便于在 Linux / 测试中运行。
+    """
     def __init__(self, spawn: Callable = None, startfile: Callable = None, windows=None,
                  controller=None, sleep: Callable = time.sleep, registry: Dict[str, dict] = None,
                  search_paths: Optional[List[Path]] = None, mock_chat_log: Optional[str] = None,
@@ -104,6 +111,7 @@ class AppManager:
 
     # ---------- 名称解析 ----------
     def resolve_app(self, name: str) -> Optional[str]:
+        """把程序名 / 别名解析成注册表里的键（如“谷歌浏览器”→ browser）；是路径或不认识时返回 None"""
         n = _norm(name).replace("默认", "")
         if not n or _looks_like_path(str(name)):
             return None
@@ -116,6 +124,7 @@ class AppManager:
         return None
 
     def resolve_file(self, name: str) -> Optional[Path]:
+        """把文件名解析成实际存在的路径（支持绝对路径、~、环境变量，以及在常用目录里查找）；找不到返回 None"""
         raw = str(name or "").strip().strip("“”\"'")
         if not raw:
             return None
@@ -129,6 +138,7 @@ class AppManager:
         return None
 
     def title_keywords(self, name: str) -> List[str]:
+        """某个程序 / 文件的窗口标题关键词，用于查找它的窗口"""
         key = self.resolve_app(name)
         if key:
             return list(self.registry[key]["titles"])
@@ -139,6 +149,7 @@ class AppManager:
 
     # ---------- 窗口查询 ----------
     def list_windows(self):
+        """所有窗口；拿不到窗口信息时返回空列表"""
         if self.windows is None:
             return []
         try:
@@ -147,10 +158,12 @@ class AppManager:
             return []
 
     def find_windows(self, keywords: List[str]):
+        """标题含 keywords 之一的窗口（忽略大小写与空白）"""
         keys = [_norm(k) for k in keywords if _norm(k)]
         return [w for w in self.list_windows() if any(k in _norm(getattr(w, "title", "")) for k in keys)]
 
     def active_title(self) -> str:
+        """前台窗口标题；拿不到时返回空字符串"""
         if self.windows is None:
             return ""
         try:
@@ -161,6 +174,7 @@ class AppManager:
 
     @staticmethod
     def window_rect(win):
+        """窗口矩形 (left, top, right, bottom)；窗口对象不完整时返回 None"""
         try:
             l, t = int(win.left), int(win.top)
             r, b = l + int(win.width), t + int(win.height)
@@ -172,6 +186,7 @@ class AppManager:
 
     @staticmethod
     def is_console(title: str) -> bool:
+        """标题是不是命令行窗口（Anaconda Prompt / cmd / PowerShell / 终端）"""
         t = _norm(title)
         return any(_norm(k) in t for k in CONSOLE_TITLES)
 
@@ -402,6 +417,7 @@ def _handle(w):
 
 
 def is_url(name: str) -> bool:
+    """是不是网址（http(s):// 或 www. 开头）"""
     import re
     return bool(re.match(r"^(?:https?://|www\.)\S+$", str(name or "").strip(), re.IGNORECASE))
 

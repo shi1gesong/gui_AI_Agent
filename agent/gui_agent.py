@@ -48,6 +48,11 @@ _PASSIVE_RE = re.compile(r"(查看|阅读|浏览|看到|看一下|获取)[^，�
 
 
 class GUIAgent:
+    """GUI 智能体 v1.0（第4周）：用户指令 → 规划 → 逐个子任务（感知 → 决策 → 执行）→ 反思 的完整闭环。
+
+    perceiver：截图 + OCR（perception.screen_parser.ScreenPerceiver）；executor：ControllerExecutor；
+    planner：HybridPlanner（模板优先、LLM 兜底）；brain：BaseGUIAgent（LLM，可为 None）；vlm：可选 VLMClient。
+    """
     def __init__(self, perceiver, executor, planner: Optional[HybridPlanner] = None, brain=None,
                  act_mode: str = "hybrid", reflect_mode: str = "auto", step_retries: int = 1,
                  retry_wait: float = 1.0, max_steps: int = 20, stop_on_failure: bool = True,
@@ -120,6 +125,7 @@ class GUIAgent:
         return a, obs.elements, "llm"
 
     def run_subtask(self, index: int, subtask: str) -> dict:
+        """执行一个子任务：感知 → 决策 → 执行，失败时等待后重试 step_retries 次；返回 step 记录"""
         step = {"index": index, "subtask": subtask, "attempts": []}
         t0 = time.time()
         for attempt in range(self.step_retries + 1):
@@ -156,6 +162,7 @@ class GUIAgent:
 
     # ------------------------------------------------------------------ #
     def reflect(self, instruction: str, steps: List[dict]) -> dict:
+        """任务结束后的反思：有 LLM 时让 LLM 总结，否则按失败的子任务生成规则总结"""
         problems = [f"子任务「{s['subtask']}」失败: {s.get('error')}" for s in steps if not s["ok"]]
         if not steps:
             problems.append("没有执行任何子任务")

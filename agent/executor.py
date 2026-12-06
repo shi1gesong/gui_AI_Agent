@@ -21,6 +21,12 @@ except ImportError:  # 直接运行 / 把 agent/ 加入 sys.path 时
 
 
 class ControllerExecutor:
+    """动作执行器：把 Agent 输出的 JSON 动作翻译成真实的鼠标键盘 / 程序管理操作。
+
+    executor(action, elements) -> {"ok": bool, "error": str, "detail": ...}
+    支持 click / double_click / move / drag / type / key / hotkey / scroll / wait / done / open_app / switch_app /
+    close_app；按文字定位的动作先用 Grounder 在 OCR 元素里找到坐标再点击。
+    """
     def __init__(self, controller, default_scroll: int = -5, app_manager=None,
                  grounder: Optional[Grounder] = None, sleep: Callable = time.sleep,
                  settle_sec: float = 0.0):

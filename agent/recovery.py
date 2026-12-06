@@ -111,6 +111,7 @@ class CircuitBreaker:
 
     @property
     def state(self) -> str:
+        """熔断器状态：closed 正常 / open 熔断中（不调用服务）/ half_open 冷却结束、允许试一次"""
         if self.opened_at is None:
             return "closed"
         if self.clock() - self.opened_at >= self.cooldown:
@@ -118,9 +119,11 @@ class CircuitBreaker:
         return "open"
 
     def allow(self) -> bool:
+        """现在能不能调用服务（open 状态时不能）"""
         return self.state != "open"
 
     def record_success(self):
+        """服务调用成功：清零失败计数并关闭熔断"""
         self.failures = 0
         self.opened_at = None
 
@@ -139,6 +142,7 @@ def _norm(s) -> str:
 
 
 def is_popup_title(title: str) -> bool:
+    """窗口标题像不像弹窗（提示 / 通知 / 警告 / 确认…）"""
     t = _norm(title)
     return bool(t) and any(_norm(h) in t for h in POPUP_HINTS)
 
@@ -161,9 +165,11 @@ class WindowGuard:
         return getattr(w, "_hWnd", None) or getattr(w, "handle", None) or id(w)
 
     def snapshot(self):
+        """记录任务开始时已有的窗口；之后新出现的弹窗才会被自动关闭（不误关用户原有窗口）"""
         self.baseline = {self._handle(w) for w in self.apps.list_windows()} if self.apps is not None else set()
 
     def active(self):
+        """当前前台窗口；拿不到窗口信息时返回 None"""
         if self.apps is None or self.apps.windows is None:
             return None
         try:
@@ -172,6 +178,7 @@ class WindowGuard:
             return None
 
     def new_popups(self) -> list:
+        """本次运行期间新冒出来的弹窗窗口列表"""
         if self.apps is None:
             return []
         return [w for w in self.apps.list_windows()
@@ -195,6 +202,7 @@ class WindowGuard:
         return closed
 
     def is_foreground(self, keywords: List[str]) -> bool:
+        """前台窗口标题是否含 keywords 之一；无法判断时返回 True（不阻塞执行）"""
         a = self.active()
         if a is None or not keywords:
             return True  # 拿不到窗口信息时不做判断

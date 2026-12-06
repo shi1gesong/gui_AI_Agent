@@ -35,6 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def load_jsonl(path) -> List[dict]:
+    """读取 JSONL 文件；某行不是合法 JSON 时报出行号"""
     out = []
     with open(path, "r", encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
@@ -49,6 +50,7 @@ def load_jsonl(path) -> List[dict]:
 
 
 def write_jsonl(path, rows: Iterable[dict]) -> int:
+    """写 JSONL 文件（自动创建目录），返回写入行数"""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     n = 0
@@ -74,6 +76,7 @@ def resolve_image(path: Optional[str], base_dirs: List[Path]) -> Optional[Path]:
 
 
 def session_of(sample: dict) -> str:
+    """样本所属的会话编号（同一会话的样本必须划进同一个集合，防止数据泄漏）"""
     tid = str(sample.get("task_id", ""))
     return tid.split("/")[0] if "/" in tid else tid
 
@@ -125,6 +128,7 @@ def convert_samples(raw: List[dict], base_dirs: List[Path], check_images: bool =
 
 
 def split_samples(samples: List[dict], val_ratio: float = 0.1, seed: int = 42) -> Dict[str, List[dict]]:
+    """按会话划分 train / val / test：原始 test 保持不变，其余按 val_ratio 随机分出验证集"""
     if not 0 <= val_ratio < 1:
         raise ValueError(f"val_ratio 必须在 [0, 1) 内: {val_ratio}")
     out = {"train": [], "val": [], "test": []}
@@ -147,6 +151,7 @@ def split_samples(samples: List[dict], val_ratio: float = 0.1, seed: int = 42) -
 
 
 def stats_of(splits: Dict[str, List[dict]], dropped: Counter) -> dict:
+    """数据集统计：各集合样本数、会话数、首个动作 / 全部动作的类型分布、丢弃原因"""
     st = {"dropped": dict(dropped)}
     for name, rows in splits.items():
         first = Counter(r["actions"][0]["action"] for r in rows)
@@ -163,6 +168,7 @@ def stats_of(splits: Dict[str, List[dict]], dropped: Counter) -> dict:
 
 def build(processed: Path, out_dir: Path, val_ratio: float = 0.1, seed: int = 42,
           base_dirs: Optional[List[Path]] = None, check_images: bool = True) -> dict:
+    """从预处理好的 ScreenAgent 数据构建微调数据集，写出 train/val/test.jsonl 与 stats.json，返回统计"""
     processed = Path(processed)
     if not processed.exists():
         raise FileNotFoundError(f"找不到 {processed}，请先运行 python -m finetune.build_dataset --prepare")
@@ -180,6 +186,7 @@ def build(processed: Path, out_dir: Path, val_ratio: float = 0.1, seed: int = 42
 
 
 def main(argv=None):
+    """命令行入口：python -m finetune.build_dataset [--prepare] [--processed ...] [--out ...]"""
     ap = argparse.ArgumentParser(description="构建 LoRA 微调数据集（ScreenAgent → train/val/test）")
     ap.add_argument("--processed", default="data_cache/screenagent_processed.jsonl")
     ap.add_argument("--out", default="data_cache/sft")

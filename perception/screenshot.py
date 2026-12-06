@@ -12,6 +12,10 @@ from PIL import Image
 
 
 class ScreenCapture:
+    """屏幕截图（基于 mss，高性能截图）。
+
+    capture_full_screen(monitor_index=1) 截取整个显示器；capture_region(left, top, width, height) 截取区域；save=True 时保存 PNG。
+    """
     def __init__(self, save_dir: str = "./screenshots"):
         self.save_dir = Path(save_dir)
         self.save_dir.mkdir(parents=True, exist_ok=True)

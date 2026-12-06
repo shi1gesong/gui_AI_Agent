@@ -25,6 +25,7 @@ def lora_target_regex(targets=LORA_TARGETS) -> str:
 
 
 def model_class_for(model_type: str):
+    """按 model_type 选择 transformers 模型类（Qwen2-VL / Qwen2.5-VL / 其他视觉模型）"""
     import transformers
     mt = (model_type or "").lower()
     if mt == "qwen2_5_vl":
@@ -39,6 +40,7 @@ def model_class_for(model_type: str):
 
 
 def resolve_dtype(name: str):
+    """解析计算精度：auto 时 GPU 支持 bf16 用 bf16，否则 fp16，CPU 用 fp32"""
     import torch
     name = (name or "auto").lower()
     if name == "auto":
@@ -53,6 +55,7 @@ def resolve_dtype(name: str):
 
 
 def load_processor(model_id: str, min_pixels: int = DEFAULT_MIN_PIXELS, max_pixels: int = DEFAULT_MAX_PIXELS):
+    """加载处理器，并设置图像像素范围（控制视觉 token 数量与显存）"""
     from transformers import AutoProcessor
     if min_pixels > max_pixels:
         raise ValueError(f"min_pixels({min_pixels}) 不能大于 max_pixels({max_pixels})")
@@ -67,6 +70,7 @@ def load_processor(model_id: str, min_pixels: int = DEFAULT_MIN_PIXELS, max_pixe
 
 def load_base_model(model_id: str, dtype: str = "auto", load_4bit: bool = False, device_map: Optional[str] = "auto",
                     attn_implementation: Optional[str] = None):
+    """加载基座模型，可选 4 位量化（QLoRA）"""
     import torch
     from transformers import AutoConfig
     cfg = AutoConfig.from_pretrained(model_id)
@@ -86,6 +90,7 @@ def load_base_model(model_id: str, dtype: str = "auto", load_4bit: bool = False,
 
 def apply_lora(model, r: int = 16, alpha: int = 32, dropout: float = 0.05, targets=LORA_TARGETS,
                gradient_checkpointing: bool = False, quantized: bool = False):
+    """给模型挂上 LoRA 适配器（默认作用于注意力和 MLP 投影层），返回可训练的 PEFT 模型"""
     from peft import LoraConfig, get_peft_model
     if r <= 0:
         raise ValueError(f"LoRA 秩 r 必须为正整数: {r}")
@@ -102,6 +107,7 @@ def apply_lora(model, r: int = 16, alpha: int = 32, dropout: float = 0.05, targe
 
 
 def count_parameters(model) -> dict:
+    """统计总参数量、可训练参数量与比例"""
     total = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     return {"total": total, "trainable": trainable, "ratio": round(trainable / total, 6) if total else 0.0}
