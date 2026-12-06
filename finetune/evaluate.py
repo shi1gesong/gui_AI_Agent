@@ -50,6 +50,7 @@ MAIN_THRESHOLD = 50
 # 单条比较
 # --------------------------------------------------------------------------- #
 def point_distance(a: dict, b: dict, screen_size=(1000, 1000), second: bool = False) -> Optional[float]:
+    """两个动作坐标之间的像素距离（按 screen_size 从 0~1000 归一化坐标换算）；缺坐标返回 None"""
     kx, ky = ("x2", "y2") if second else ("x", "y")
     if kx not in a or ky not in a or kx not in b or ky not in b:
         return None
@@ -60,10 +61,12 @@ def point_distance(a: dict, b: dict, screen_size=(1000, 1000), second: bool = Fa
 
 
 def norm_text(s) -> str:
+    """文本归一化（去首尾空白、小写、合并空格），比较输入内容时用"""
     return " ".join(str(s or "").strip().lower().split())
 
 
 def action_match(pred: dict, gt: dict, screen_size=(1000, 1000), threshold: float = MAIN_THRESHOLD) -> bool:
+    """预测动作与标注动作是否匹配：类型一致，坐标距离在阈值内，文字 / 按键一致"""
     if not isinstance(pred, dict) or pred.get("action") != gt.get("action"):
         return False
     t = gt["action"]
@@ -92,6 +95,7 @@ def _first_of(actions: List[dict], kind: str) -> Optional[dict]:
 
 def score_sample(pred_actions: List[dict], gt_actions: List[dict], screen_size=(1000, 1000), parsed_ok: bool = True,
                  thresholds=DEFAULT_THRESHOLDS, main_threshold: float = MAIN_THRESHOLD) -> dict:
+    """给一个样本打分：格式是否正确、首动作类型 / 是否命中、各距离阈值下的点击命中、整步是否成功"""
     if not gt_actions:
         raise ValueError("标注动作为空")
     pred_actions = pred_actions or []
@@ -125,6 +129,7 @@ def _rate(vals) -> Optional[float]:
 
 
 def summarize(records: List[dict], thresholds=DEFAULT_THRESHOLDS) -> dict:
+    """汇总所有样本的得分：格式正确率、类型准确率、首动作准确率、点击命中率、步骤成功率"""
     n = len(records)
     if n == 0:
         return {"n": 0}
@@ -176,6 +181,7 @@ class ConstPredictor:
         self.action = act
 
     def predict(self, image, instruction, sub_task=None, prompt=None, screen_size=None) -> dict:
+        """总是输出同一个动作（基线：衡量“猜最常见动作”能得多少分）"""
         raw = json.dumps([self.action], ensure_ascii=False)
         return {"raw": raw, "actions": [dict(self.action)], "ok": True, "error": None, "dropped": 0, "sec": 0.0}
 
@@ -188,6 +194,7 @@ class ReplayPredictor:
         self.outputs = outputs
 
     def predict(self, image, instruction, sub_task=None, prompt=None, screen_size=None, sample_id=None) -> dict:
+        """回放事先保存的模型输出（不加载模型也能重新评测）"""
         raw = self.outputs.get(sample_id, "")
         p = parse_output(raw, screen_size)
         return {"raw": raw, **p, "sec": 0.0}
@@ -199,6 +206,7 @@ class ReplayPredictor:
 def evaluate(predictor, rows: List[dict], out_dir: Optional[Path] = None, prompt: Optional[str] = None,
              limit: int = 0, log: Callable = print, meta: Optional[dict] = None,
              thresholds=DEFAULT_THRESHOLDS) -> dict:
+    """用 predictor 在 rows 上评测，支持断点续评；写出 predictions.jsonl 与 summary.json，返回汇总"""
     rows = rows[:limit] if limit and limit > 0 else rows
     done: Dict[str, dict] = {}
     pred_path = None
@@ -261,6 +269,7 @@ def _fmt(v, key):
 
 
 def load_summaries(paths) -> List[dict]:
+    """读取一个或多个评测目录下的 summary.json"""
     out = []
     for p in paths:
         p = Path(p)
@@ -273,6 +282,7 @@ def load_summaries(paths) -> List[dict]:
 
 
 def compare_table(summaries: List[dict]) -> str:
+    """生成多个配置（基座 / 不同提示词 / LoRA）的 Markdown 对比表"""
     if not summaries:
         raise ValueError("没有可对比的评测结果")
     head = "| 配置 | 样本数 | " + " | ".join(c[1] for c in COMPARE_COLUMNS) + " |"
@@ -286,6 +296,7 @@ def compare_table(summaries: List[dict]) -> str:
 
 def plot_compare(summaries: List[dict], path: Path, keys=("format_rate", "type_acc", "first_action_acc",
                                                          "click_hit@50", "step_success")) -> Optional[Path]:
+    """画多个配置的指标对比柱状图；没有 matplotlib 时返回 None"""
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -315,6 +326,7 @@ def plot_compare(summaries: List[dict], path: Path, keys=("format_rate", "type_a
 
 # --------------------------------------------------------------------------- #
 def main(argv=None):
+    """命令行入口：python -m finetune.evaluate [--adapter 目录] [--prompt 版本] [--compare 目录...]"""
     ap = argparse.ArgumentParser(description="GUI 动作生成评测（微调前后 / 提示词对比）")
     ap.add_argument("--data-dir", default="data_cache/sft")
     ap.add_argument("--split", default="test")

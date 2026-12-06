@@ -40,6 +40,11 @@ CLIPBOARD_SETTLE_SEC = 0.15
 
 
 class MouseKeyboardController:
+    """鼠标键盘控制（基于 pyautogui）。
+
+    支持移动、单击 / 双击 / 右键、拖拽、滚动、输入文字、快捷键；坐标超出屏幕会被裁剪到安全范围；
+    Windows 上默认通过剪贴板粘贴输入文字（pyautogui.write 不支持中文），其他系统逐字敲键盘。
+    """
     def __init__(self, prefer_clipboard: Optional[bool] = None):
         """prefer_clipboard: 是否所有文本都用剪贴板粘贴输入。None 表示 Windows 上为 True、其他系统为 False"""
         self.screen_width, self.screen_height = pyautogui.size()
@@ -73,6 +78,7 @@ class MouseKeyboardController:
         pyautogui.click(x=x, y=y, button=button, clicks=clicks)
 
     def double_click(self, x: int, y: int):
+        """在 (x, y) 双击（坐标会先裁剪到屏幕内）"""
         x, y = self._safe_point(x, y)
         pyautogui.doubleClick(x=x, y=y)
 
@@ -136,6 +142,7 @@ class MouseKeyboardController:
 
     # ---------- 状态查询 ----------
     def get_mouse_position(self):
+        """当前鼠标位置"""
         return pyautogui.position()
 
 

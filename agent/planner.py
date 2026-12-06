@@ -26,12 +26,14 @@ DEFAULT_CHAT_APP = "模拟聊天"
 
 @dataclass
 class Plan:
+    """规划结果：子任务列表 + 来源（template:<任务> / llm / empty）+ 命中的模板与参数"""
     subtasks: List[str]
     source: str                    # template:<task_id> / llm / empty
     task_ids: List[str] = field(default_factory=list)
     params: dict = field(default_factory=dict)
 
     def to_dict(self):
+        """转成可 JSON 序列化的字典"""
         return {"subtasks": self.subtasks, "source": self.source, "task_ids": self.task_ids, "params": self.params}
 
 
@@ -50,6 +52,7 @@ _APP_JUNK_RE = re.compile(r"后再|然后|之后|再把|再关|并且|[，,；;]
 
 
 def has_embedded_action(text: str) -> bool:
+    """文字里是否还藏着第二个动作（如“打开记事本输入你好”），有的话模板不应吞掉整句"""
     return bool(_EMBEDDED_ACTION_RE.search(text or ""))
 
 
@@ -95,15 +98,19 @@ class RulePlanner:
         return f"等待{(self.open_wait if sec is None else sec):g}秒"
 
     def browser(self):
+        """“打开浏览器”的子任务模板"""
         return ["打开浏览器", self._w()]
 
     def search(self, query: str):
+        """“在浏览器中搜索 X”的子任务模板：打开浏览器 → ctrl+L 聚焦地址栏 → 输入并回车"""
         return self.browser() + ["按 ctrl+l 聚焦地址栏", f"直接输入“{query}”并按回车", self._w()]
 
     def open_file(self, path: str):
+        """“打开文件 X”的子任务模板"""
         return [f"打开文件“{path}”", self._w()]
 
     def send_message(self, to: str, msg: str, app: Optional[str] = None):
+        """“给 X 发消息 Y”的子任务模板；微信用 ctrl+F 搜索联系人，模拟聊天直接点击联系人"""
         app = app or self.chat_app
         if "微信" in app or "wechat" in app.lower():
             return ["打开微信", self._w(3), "按 ctrl+f 搜索联系人", f"直接输入“{to}”", self._w(2), "按回车",
@@ -111,13 +118,16 @@ class RulePlanner:
         return [f"打开{app}", self._w(), f"点击联系人“{to}”", f"在“消息内容”框中输入“{msg}”", "点击“发送”", self._w(1)]
 
     def close_app(self, app: str):
+        """“关闭 X”的子任务模板"""
         return [f"关闭{app}", self._w(1)]
 
     def open_app(self, app: str):
+        """“打开 X”的子任务模板"""
         return [f"打开{app}", self._w()]
 
     # ---- 匹配 ----
     def match_one(self, text: str) -> Optional[Plan]:
+        """用模板匹配单个子句（不含“然后”等连接词），匹配不上返回 None"""
         t = strip_tail(text)
         if not t:
             return None
@@ -174,6 +184,7 @@ class RulePlanner:
 
 
 class HybridPlanner:
+    """混合规划器：auto 模式模板优先、模板不认识再调用 LLM；rule 只用模板；llm 只用 LLM"""
     MODES = ("auto", "rule", "llm")
 
     def __init__(self, mode: str = "auto", rule: Optional[RulePlanner] = None, llm_plan: Optional[Callable] = None):
@@ -187,6 +198,7 @@ class HybridPlanner:
         self.llm_plan = llm_plan
 
     def plan(self, instruction: str) -> Plan:
+        """把指令规划成 Plan；LLM 不可用或输出为空时如实返回空计划（source 记录原因）"""
         if not (instruction or "").strip():
             return Plan([], "empty")
         if self.mode in ("auto", "rule"):

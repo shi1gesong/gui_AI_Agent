@@ -14,6 +14,7 @@ from typing import Optional
 
 
 class BaseLLMInterface(ABC):
+    """大模型调用接口的抽象基类：子类实现 generate(prompt, image_path=None) -> str"""
     @abstractmethod
     def generate(self, prompt: str, image_path: Optional[str] = None) -> str:
         """输入文本prompt和可选的图片路径，返回模型生成的文本"""
@@ -36,6 +37,7 @@ class LocalQwenVLInterface(BaseLLMInterface):
         print("模型加载完成")
 
     def generate(self, prompt: str, image_path: Optional[str] = None) -> str:
+        """调用本地 Qwen-VL-Chat 生成回复；传入 image_path 时作为多模态输入"""
         if image_path:
             query = self.tokenizer.from_list_format([
                 {"image": image_path},
@@ -84,6 +86,7 @@ class OllamaAPIInterface(BaseLLMInterface):
         return url.rstrip("/")
 
     def generate(self, prompt: str, image_path: Optional[str] = None) -> str:
+        """调用 Ollama /api/generate 生成回复（可附带截图）；模型不存在（404）时抛出带 ollama pull 提示的 HTTPError"""
         import requests
 
         payload = {

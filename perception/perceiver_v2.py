@@ -132,6 +132,13 @@ def _preprocess(img, mode: Optional[str]):
 
 
 class PerceiverV2(ScreenPerceiver):
+    """感知 v2.0（第6周起）：在 ScreenPerceiver 基础上加速并提高识别稳定性。
+
+    - roi：只识别目标程序的前台窗口（2560×1440 全屏 5.2 秒 → 窗口 1.5 秒）
+    - cache：画面没变直接复用上次结果（0.04 秒）；incremental：只重新识别变化区域
+    - ocr_downscale="auto"：显示缩放 ≥120% 时先缩回 100% 等效大小再识别（第7周）
+    - preprocess：找不到目标时可换“放大 / 提高对比度”预处理再识别
+    """
     def __init__(self, capture=None, ocr=None, min_confidence: float = 0.3, monitor_index: int = 1,
                  logical_size_fn: Optional[Callable[[], Tuple[int, int]]] = None, offset=(0, 0),
                  max_elements: int = 300, region_fn: Optional[Callable[[], dict]] = None,
@@ -185,12 +192,14 @@ class PerceiverV2(ScreenPerceiver):
                 self.extra_words.append(w)
 
     def reset_cache(self):
+        """清空识别缓存与增量识别状态（窗口切换、换预处理后调用）"""
         self._cache.clear()
         self._prev = None
         self._incr_count = 0
 
     # ---- 截图（供效果校验用，不跑 OCR） ----
     def grab(self):
+        """只截图不识别（效果校验对比前后画面时用）"""
         img = self.capture.capture_full_screen(monitor_index=self.monitor_index, save=False)
         self.last_image = img
         return img
@@ -271,6 +280,7 @@ class PerceiverV2(ScreenPerceiver):
         return raw, status, ocr_rect
 
     def perceive(self) -> Observation:
+        """截图 → 选识别区域（前台窗口 / 全屏）→ 缓存或增量 OCR → 换算成鼠标逻辑坐标，返回 Observation"""
         if self.capture is None or self.ocr is None:
             raise RuntimeError("PerceiverV2 需要 capture（截图）和 ocr（文字识别）两个组件")
         t0 = self.clock()

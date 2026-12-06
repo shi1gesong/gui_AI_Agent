@@ -49,6 +49,10 @@ def encode_image(path: str, max_side: int = 1280, quality: int = 90) -> str:
 
 
 class VLMClient:
+    """VLM 决策客户端：把截图发给 finetune/serve.py（Qwen2-VL + LoRA），拿回归一化坐标的动作。
+
+    act(subtask, instruction, obs) 返回 Agent 动作字典（坐标已换算为鼠标逻辑坐标）；health() 检查服务状态。
+    """
     def __init__(self, base_url: str = DEFAULT_VLM_URL, timeout: float = 120.0, post: Optional[Callable] = None,
                  max_side: int = 1280, encoder: Callable = encode_image):
         self.base_url = base_url.rstrip("/")
@@ -88,6 +92,7 @@ class VLMClient:
         return a
 
     def health(self, get: Optional[Callable] = None) -> dict:
+        """调用服务的 /health，返回模型名、是否加载 LoRA 等信息"""
         if get is None:
             import requests
             return requests.get(f"{self.base_url}/health", timeout=5).json()
@@ -95,4 +100,5 @@ class VLMClient:
 
 
 def describe(actions) -> str:
+    """把 VLM 输出的动作列表转成 JSON 文本（日志用）"""
     return json.dumps(actions, ensure_ascii=False)

@@ -1,0 +1,69 @@
+{
+ "results": [
+  {
+   "scene": "P1",
+   "task": "W06",
+   "title": "打开程序",
+   "instruction": "打开模拟聊天",
+   "success": true,
+   "sec": 1.56,
+   "error": null,
+   "events": 14
+  },
+  {
+   "scene": "P2",
+   "task": "W09",
+   "title": "看屏幕发消息",
+   "instruction": "给张三发送消息：今晚7点开会",
+   "success": true,
+   "sec": 9.37,
+   "error": null,
+   "events": 36
+  },
+  {
+   "scene": "P3",
+   "task": "W15",
+   "title": "连发两条消息",
+   "instruction": "给张三发送消息：评估开始，然后给李四发送消息：请准备数据",
+   "success": true,
+   "sec": 18.01,
+   "error": null,
+   "events": 64
+  },
+  {
+   "scene": "P4",
+   "task": "W19",
+   "title": "界面加载慢",
+   "instruction": "给张三发送消息：加载慢也能发出",
+   "success": true,
+   "sec": 21.17,
+   "error": null,
+   "events": 49
+  },
+  {
+   "scene": "P5",
+   "task": "W20",
+   "title": "弹窗打断",
+   "instruction": "给张三发送消息：弹窗测试通过",
+   "success": true,
+   "sec": 10.69,
+   "error": null,
+   "events": 37
+  }
+ ],
+ "recording": {
+  "path": "/tmp/w8/preview2/raw.mp4",
+  "frames": 715,
+  "fps": 8.0,
+  "duration": 89.375,
+  "t0": 1796538715.0258653,
+  "size": [
+   1280,
+   720
+  ],
+  "dropped": 0,
+  "error": null
+ },
+ "success": 5,
+ "total": 5
+}

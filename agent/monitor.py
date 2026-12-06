@@ -66,6 +66,7 @@ def atomic_write_json(path: Path, data: dict):
 
 
 def summarize_durations(values: Iterable[float]) -> dict:
+    """耗时统计：次数、总和、平均、中位数、P95、最大值（秒）"""
     v = sorted(float(x) for x in values)
     if not v:
         return {"count": 0, "total": 0.0, "mean": 0.0, "p50": 0.0, "p95": 0.0, "max": 0.0}
@@ -135,9 +136,11 @@ class TaskMonitor:
     # ------------------------------------------------------------------ #
     @property
     def state(self) -> str:
+        """当前状态：pending / planning / running / recovering / succeeded / failed / aborted 之一"""
         return self.status["state"]
 
     def set_state(self, state: str):
+        """设置状态并立即写入 status.json；未知状态抛 ValueError"""
         if state not in STATES:
             raise ValueError(f"未知状态 {state!r}，可选 {STATES}")
         self.status["state"] = state
@@ -273,10 +276,12 @@ class TaskMonitor:
             self.timings[stage].append(float(sec))
 
     def metrics(self) -> dict:
+        """各阶段（感知 / 决策 / 执行 / 校验）耗时统计与计数器，任务结束时写入 metrics.json"""
         return {"stages": {s: summarize_durations(v) for s, v in self.timings.items() if v},
                 "counters": dict(self.counters), "events": len(self.events)}
 
     def snapshot(self) -> dict:
+        """当前状态快照（进度、当前步骤、计数器、各阶段平均耗时），即 status.json 的内容"""
         st = dict(self.status)
         st["counters"] = dict(self.counters)
         st["stage_mean_sec"] = {s: summarize_durations(v)["mean"] for s, v in self.timings.items() if v}
@@ -301,6 +306,7 @@ class TaskMonitor:
         return stuck
 
     def close(self):
+        """关闭事件日志并写出 metrics.json；写文件失败不影响任务结果"""
         if self.write_files:
             try:
                 self._events_fh.close()
@@ -318,6 +324,7 @@ class TaskMonitor:
     # ------------------------------------------------------------------ #
     @staticmethod
     def format_event(ev: dict) -> str:
+        """把一条事件转成一行中文日志（终端输出与 agent.log 共用）"""
         k = ev.get("event")
         if k == "run_start":
             return f"[开始] {ev.get('instruction')}（引擎 {ev.get('engine', '')}）"
@@ -352,6 +359,7 @@ class TaskMonitor:
 # 查看端：python -m agent.monitor
 # ---------------------------------------------------------------------- #
 def read_status(run_dir) -> Optional[dict]:
+    """读取运行目录下的 status.json；不存在或正在写入（不完整）时返回 None"""
     p = Path(run_dir) / "status.json"
     if not p.exists():
         return None
@@ -362,6 +370,7 @@ def read_status(run_dir) -> Optional[dict]:
 
 
 def find_latest_run(base) -> Optional[Path]:
+    """在 base 目录下找到最近更新的一次运行（status.json 修改时间最新）"""
     base = Path(base)
     if not base.exists():
         return None
@@ -375,6 +384,7 @@ def _bar(pct: float, width: int = 30) -> str:
 
 
 def render_status(st: Optional[dict], now: Optional[float] = None) -> str:
+    """把状态快照渲染成多行文本：状态、进度条、当前步骤、已用时间、重试次数、是否卡住"""
     if not st:
         return "（还没有状态文件，Agent 可能尚未开始）"
     now = time.time() if now is None else now
@@ -408,6 +418,7 @@ def render_status(st: Optional[dict], now: Optional[float] = None) -> str:
 
 def watch(run_dir=None, interval: float = 1.0, once: bool = False, out: Callable = print,
           base: str = "runs", max_loops: Optional[int] = None, sleep: Callable = time.sleep) -> int:
+    """循环刷新显示最新运行的状态，直到任务结束（once=True 只显示一次）；返回 0"""
     loops = 0
     while True:
         rd = Path(run_dir) if run_dir else find_latest_run(base)
@@ -424,6 +435,7 @@ def watch(run_dir=None, interval: float = 1.0, once: bool = False, out: Callable
 
 
 def main(argv=None) -> int:
+    """命令行入口：python -m agent.monitor [运行目录]，另开一个窗口实时查看 Agent 执行状态"""
     import argparse
     ap = argparse.ArgumentParser(prog="python -m agent.monitor", description="实时查看 GUI Agent 执行状态")
     ap.add_argument("run_dir", nargs="?", default=None, help="运行目录（默认 runs/ 下最新的一次）")

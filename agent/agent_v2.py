@@ -54,6 +54,15 @@ _WINDOW_CHANGING = ("open_app", "close_app", "switch_app", "wait", "done")
 
 
 class GUIAgentV2(GUIAgent):
+    """GUI 智能体 v2.0：在 v1.0 闭环上增加任务分解、错误分类重试、效果校验、后置条件、熔断降级与实时监控。
+
+    用法：
+        agent = GUIAgentV2(perceiver, executor, decomposer=Decomposer(...), app_manager=apps)
+        result = agent.run("打开计算器，然后给张三发送消息：好的")
+        result["success"], result["goals"], result["steps"]
+
+    通常不直接构造，而是用 agent.factory.build_agent(AgentConfig(engine="v2")) 组装好全部依赖。
+    """
     ENGINE = "v2"
 
     def __init__(self, perceiver, executor, decomposer: Optional[Decomposer] = None, brain=None,
@@ -145,6 +154,7 @@ class GUIAgentV2(GUIAgent):
     # 决策（熔断后降级为规则）
     # ------------------------------------------------------------------ #
     def decide(self, subtask: str, step: dict):
+        """决策一个子任务的动作；服务已熔断降级时临时改用规则决策（不调用 LLM / VLM）"""
         if self.degraded and self.act_mode != "rule":
             saved = self.act_mode
             self.act_mode = "rule"
@@ -155,6 +165,7 @@ class GUIAgentV2(GUIAgent):
         return super().decide(subtask, step)
 
     def reflect(self, instruction: str, steps: List[dict]) -> dict:
+        """任务结束后的反思总结；已降级或熔断器打开时改用规则反思，并在结果里标记 degraded"""
         if self.degraded or (self.brain is not None and not self.breaker.allow()):
             saved = self.reflect_mode
             self.reflect_mode = "rule"
@@ -222,6 +233,14 @@ class GUIAgentV2(GUIAgent):
         return False
 
     def run_subtask_v2(self, index: int, subtask: str, goal: Optional[Goal] = None) -> dict:
+        """执行一个子任务，失败时按错误类型自动恢复并重试。
+
+        流程：执行前检查（弹窗 / 前台窗口）→ 决策 → 执行 → 前后截图对比（动作是否生效）→
+        失败则 classify_error 分类 → RetryPolicy 判断能否再试 → 恢复动作 → 再试。
+        找不到目标时逐级放宽感知：第 2 次识别全屏，第 3 次换预处理。
+
+        返回 step 字典：ok / action / source / error / error_class / attempts（每次尝试的详细记录）/ sec / retries。
+        """
         step = {"index": index, "subtask": subtask, "goal": goal.id if goal else None, "attempts": []}
         t0 = self.clock()
         self._ev("step_start", index=index, subtask=subtask, goal=goal.id if goal else None)
@@ -439,6 +458,11 @@ class GUIAgentV2(GUIAgent):
             res["screenshot"] = str(shot)
 
     def run_goal(self, goal: Goal, start_index: int, t0: float) -> dict:
+        """执行一个目标（若干子任务 + 后置条件）。
+
+        子任务全部成功后检查后置条件；不通过且目标可重放（idempotent）时，恢复环境后整个目标最多重做
+        goal_retries 次；发消息这类不可重放的目标如实判失败，避免重复发送。
+        """
         g = {"id": goal.id, "description": goal.description, "source": goal.source, "replays": 0, "steps": []}
         self._ev("goal_start", goal=goal.id, description=goal.description, subtasks=len(goal.subtasks))
         for replay in range(self.goal_retries + 1):
@@ -485,6 +509,12 @@ class GUIAgentV2(GUIAgent):
     # ------------------------------------------------------------------ #
     def run(self, instruction: str, checker: Optional[Callable[[], tuple]] = None,
             plan=None, graph: Optional[TaskGraph] = None) -> dict:
+        """端到端执行一条自然语言指令，返回结果字典。
+
+        instruction：用户指令；checker：可选的任务检查器 () -> (ok, 说明)，用于客观判定成功；
+        plan / graph：可直接传入已拆解好的计划（测试和评测脚本用），不传则调用 Decomposer 拆解。
+        结果包含 success、goals、steps、reflection（反思）、sec、robustness（重试 / 恢复 / 目标重做次数与错误类型）、metrics（各阶段耗时）等。
+        """
         t0 = self.clock()
         self._instruction = instruction
         self.aborted = False

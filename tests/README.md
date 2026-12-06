@@ -79,6 +79,12 @@ pytest tests/gui/test_xvfb_week7.py                                         # Xv
 python tests/benchmark_eval.py                                              # 1440 次模拟评测（约 12 分钟）
 python tests/xvfb_resolution_eval.py                                        # 7 种分辨率/缩放 × 真实 EasyOCR（约 25 分钟）
 
+# 15) 第8周：演示视频工具（时间线 / 字幕 / 录屏 / 合成）与文档质量检查（mock，几秒）
+pytest tests/unit/test_w8_*.py
+pytest tests/gui/test_xvfb_week8.py                                         # Xvfb 真实录屏 + 录制并合成发消息 / 弹窗场景
+set GUI_AGENT_REAL_DEVICE=1
+pytest tests/real/test_real_week8.py -m real_device -v -s                   # Windows 真机录制 S1、S3 并合成
+
 # 14) 第7周：Windows 真机代表任务
 set GUI_AGENT_REAL_DEVICE=1
 pytest tests/real/test_real_week7.py -m real_device -v -s

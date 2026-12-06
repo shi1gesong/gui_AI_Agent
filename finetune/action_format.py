@@ -59,10 +59,12 @@ def _to_norm(v: float, size: float) -> int:
 
 
 def clamp_coord(v) -> int:
+    """坐标四舍五入并限制在 [0, 1000]（模型输出的归一化坐标范围）"""
     return int(max(0, min(COORD_MAX, int(round(float(v))))))
 
 
 def normalize_key(k) -> str:
+    """按键名归一化（小写、别名统一，如 return → enter）"""
     k = str(k).strip().lower()
     if not k:
         return k

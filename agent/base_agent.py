@@ -113,6 +113,11 @@ _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 
 
 class BaseGUIAgent:
+    """第3周 Planning-Acting-Reflecting 基础框架（基于 LangChain）。
+
+    plan(instruction) 用 LLM 把指令拆成子任务；act(subtask, elements) 让 LLM 输出 JSON 动作并经 action_validator
+    校验、不合格时带原因重问；reflect(...) 总结执行结果。第4周起由 GUIAgent 作为“大脑”（brain）调用。
+    """
     def __init__(self, llm_mode: str = "api", max_retries: int = 2,
                  executor: Optional[Callable] = None, **llm_kwargs):
         """

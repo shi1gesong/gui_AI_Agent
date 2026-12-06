@@ -23,6 +23,7 @@ except ImportError:
 
 
 class VLMActor:
+    """加载好的视觉语言模型（可带 LoRA）：输入截图 + 指令，输出动作文本"""
     def __init__(self, model, processor, prompt: str = DEFAULT_VARIANT, max_new_tokens: int = 128, name: str = "vlm"):
         self.model = model
         self.processor = processor
@@ -35,6 +36,7 @@ class VLMActor:
     def from_pretrained(cls, model_id: str, adapter: Optional[str] = None, prompt: str = DEFAULT_VARIANT,
                         dtype: str = "auto", load_4bit: bool = False, min_pixels: int = DEFAULT_MIN_PIXELS,
                         max_pixels: int = DEFAULT_MAX_PIXELS, merge: bool = True, max_new_tokens: int = 128):
+        """加载基座模型和可选的 LoRA 适配器（merge=True 时合并权重以加快推理）"""
         processor = load_processor(model_id, min_pixels, max_pixels)
         model = load_base_model(model_id, dtype=dtype, load_4bit=load_4bit)
         name = "base"
@@ -53,6 +55,7 @@ class VLMActor:
 
     def generate_text(self, image, instruction: str, sub_task: Optional[str] = None,
                       prompt: Optional[str] = None) -> str:
+        """对一张截图和指令生成动作文本（贪心解码）"""
         import torch
         if isinstance(image, (str, bytes)) or hasattr(image, "__fspath__"):
             image = load_image(image)

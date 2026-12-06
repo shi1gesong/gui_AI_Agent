@@ -84,6 +84,7 @@ MSG = {
 
 @dataclass
 class EvalTask:
+    """第7周评估任务：在 BasicTask 的基础上增加难度（L1/L2/L3）、应用类别和标签，便于分组统计"""
     id: str
     name: str
     level: str
@@ -100,6 +101,7 @@ class EvalTask:
 
 # ---------------- 检查器 ----------------
 def make_check_window(keywords, label):
+    """生成检查器：存在标题含 keywords 之一的窗口"""
     def check(ctx: TaskContext):
         wins = ctx.apps.find_windows(keywords)
         return bool(wins), (f"已打开{label}「{wins[0].title}」" if wins else f"没有标题含 {keywords} 的窗口")
@@ -130,10 +132,12 @@ def make_check_sent(pairs, exact_count: bool = True):
 
 
 def file_path(ctx: TaskContext, name: str) -> Path:
+    """评估任务使用的测试文件路径（在工作目录下）"""
     return ctx.work_dir / name
 
 
 def make_check_file_contains(name: str, text: str, closed: bool = False):
+    """生成检查器：文件内容包含 text；closed=True 时还要求编辑窗口已经关闭"""
     def check(ctx: TaskContext):
         p = file_path(ctx, name)
         content = p.read_text(encoding="utf-8-sig", errors="replace") if p.exists() else ""
@@ -148,6 +152,7 @@ def make_check_file_contains(name: str, text: str, closed: bool = False):
 
 
 def check_all(*checks):
+    """把多个检查器组合成一个：全部通过才算通过，说明文字用分号连接"""
     def check(ctx: TaskContext):
         res = [c(ctx) for c in checks]
         return all(ok for ok, _ in res), "；".join(m for _, m in res)
@@ -156,6 +161,7 @@ def check_all(*checks):
 
 # ---------------- setup / teardown ----------------
 def make_setup_file(name: str):
+    """生成准备函数：在工作目录创建一个空文件"""
     def setup(ctx: TaskContext):
         ctx.work_dir.mkdir(parents=True, exist_ok=True)
         file_path(ctx, name).write_text("", encoding="utf-8")
@@ -163,6 +169,7 @@ def make_setup_file(name: str):
 
 
 def make_teardown_window(keywords_or_name):
+    """生成清理函数：对应程序的窗口还开着就关掉（出错不影响下一个任务）"""
     def teardown(ctx: TaskContext):
         name = keywords_or_name
         try:
@@ -186,6 +193,7 @@ def ensure_closed(name: str):
 
 
 def chain(*fns):
+    """把多个准备 / 清理函数串成一个，依次执行（None 会被跳过）"""
     def run(ctx: TaskContext):
         for f in fns:
             if f is not None:
@@ -199,6 +207,7 @@ def teardown_browser(ctx: TaskContext):
 
 
 def build_eval_tasks(work_dir: Optional[Path] = None) -> List[EvalTask]:
+    """构造 20 个评估任务 W01~W20（L1 6 个 / L2 7 个 / L3 7 个）"""
     wd = Path(work_dir) if work_dir else Path(tempfile.gettempdir()) / "gui_agent_week4"
     demo, edit, note = wd / DEMO_FILE_NAME, wd / EDIT_FILE_NAME, wd / NOTE_FILE_NAME
     m = MSG
@@ -260,6 +269,7 @@ def build_eval_tasks(work_dir: Optional[Path] = None) -> List[EvalTask]:
 
 
 def select_tasks(tasks: List[EvalTask], only: str = "", level: str = "", app: str = "") -> List[EvalTask]:
+    """按编号（only）、难度（level）、应用（app）筛选任务；编号写错时报错并列出可用编号"""
     out = list(tasks)
     if only:
         wanted = {t.strip().upper() for t in only.split(",") if t.strip()}
@@ -397,6 +407,7 @@ def aggregate(rows: List[dict], key: str) -> dict:
 
 
 def error_class_counts(rows: List[dict]) -> Counter:
+    """统计结果行里的错误类型次数（error_classes 列格式为 类型:次数;类型:次数）"""
     c = Counter()
     for r in rows:
         for part in filter(None, str(r.get("error_classes") or "").split(";")):
@@ -417,6 +428,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> Tuple[float, float]:
 
 
 def summary_markdown(rows: List[dict], title: str = "第7周 20 任务评估结果") -> str:
+    """生成评估结果的 Markdown 摘要：总体、按难度 / 应用的成功率（含 95% 置信区间）、耗时、错误类型"""
     lines = [f"# {title}", ""]
     for r in rows:
         r.setdefault("_all", "ALL")
@@ -459,6 +471,7 @@ def summary_markdown(rows: List[dict], title: str = "第7周 20 任务评估结�
 
 
 def write_rows(rows: List[dict], path: Path):
+    """把结果行写成 CSV（utf-8-sig，Excel 直接打开不乱码）"""
     import csv
     path.parent.mkdir(parents=True, exist_ok=True)
     keys = list(rows[0].keys()) if rows else ["task"]
@@ -522,6 +535,7 @@ def run_paraphrase(use_llm: bool = False, model: Optional[str] = None) -> int:
 
 
 def main(argv=None):
+    """命令行入口：python -m agent.eval_tasks [--no-llm] [--repeat 3] [--level L3] [--paraphrase]"""
     from agent.factory import AgentConfig, build_agent
 
     ap = argparse.ArgumentParser(description="第7周 20 任务全面评估（会真实操作鼠标键盘）")

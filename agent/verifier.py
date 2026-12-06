@@ -74,6 +74,10 @@ def cells_to_bbox(cells, image_size, grid=(16, 9)) -> Optional[List[int]]:
 
 
 class EffectVerifier:
+    """动作效果校验：比较动作前后两张截图，界面应当变化却没变化 → 判定动作没有生效（点击被吞、输入没进去）。
+
+    截图先缩到 320×180 再逐像素比较，速度快且对噪声不敏感。
+    """
     def __init__(self, min_pixels: int = 4, threshold: int = 12, size: Tuple[int, int] = (320, 180)):
         """
         min_pixels：缩到 320×180 后至少多少个像素变化才算“界面有变化”。
@@ -86,6 +90,7 @@ class EffectVerifier:
 
     @property
     def min_change(self) -> float:
+        """判定“有变化”所需的最小变化像素比例"""
         return self.min_pixels / (self.size[0] * self.size[1])
 
     def verify(self, action: dict, before, after) -> dict:
@@ -192,6 +197,7 @@ def line_texts(elements, gap_ratio: float = 2.0) -> List[str]:
 
 @dataclass
 class Postcondition:
+    """目标的后置条件：窗口存在 / 不存在 / 在前台、屏幕出现 / 不出现某文字、文件包含某内容"""
     kind: str                     # window_exists / window_absent / active_window / text_present / text_absent / file_contains
     args: dict = field(default_factory=dict)
     required: bool = True         # False：不通过只记录警告，不判目标失败
@@ -204,9 +210,11 @@ class Postcondition:
 
     @property
     def needs_screen(self) -> bool:
+        """检查这个条件是否需要截图识别（文字类条件需要）"""
         return self.kind in ("text_present", "text_absent")
 
     def describe(self) -> str:
+        """条件的中文描述，用于日志和失败原因"""
         a = self.args
         return {"window_exists": f"存在标题含 {a.get('keywords')} 的窗口",
                 "window_absent": f"不存在标题含 {a.get('keywords')} 的窗口",
@@ -216,9 +224,11 @@ class Postcondition:
                 "file_contains": f"文件 {a.get('path')} 包含「{a.get('text')}」"}[self.kind]
 
     def to_dict(self):
+        """转成可 JSON 序列化的字典"""
         return {"kind": self.kind, "args": self.args, "required": self.required}
 
     def check(self, app_manager=None, texts_fn: Optional[Callable[[], List[str]]] = None) -> Tuple[bool, str]:
+        """检查条件是否满足，返回 (是否满足, 说明)；texts_fn 提供当前屏幕文字，缺少信息时跳过并视为满足"""
         k, a = self.kind, self.args
         if k in ("window_exists", "window_absent", "active_window"):
             if app_manager is None or getattr(app_manager, "windows", None) is None:

@@ -60,6 +60,10 @@ BROWSER_KEYS = ["Edge", "Chrome", "Firefox", "浏览器", "Bing", "必应"]
 
 @dataclass
 class Goal:
+    """任务分解出的一个目标：一组子任务 + 目标程序 + 后置条件。
+
+    idempotent=True 表示可以整体重做（打开、搜索、保存）；发消息等会产生副作用的目标为 False，失败时不重放。
+    """
     id: str
     description: str
     subtasks: List[str]
@@ -71,6 +75,7 @@ class Goal:
     params: dict = field(default_factory=dict)
 
     def to_dict(self):
+        """转成可 JSON 序列化的字典（写日志、打印 --plan-only 用）"""
         return {"id": self.id, "description": self.description, "subtasks": list(self.subtasks), "source": self.source,
                 "app": self.app, "app_keywords": list(self.app_keywords), "idempotent": self.idempotent,
                 "postconditions": [p.to_dict() for p in self.postconditions], "params": dict(self.params)}
@@ -78,12 +83,14 @@ class Goal:
 
 @dataclass
 class TaskGraph:
+    """一条指令的分解结果：按顺序执行的目标列表，source 记录来源（template / llm / mixed / empty）"""
     instruction: str
     goals: List[Goal]
     source: str
 
     @property
     def subtasks(self) -> List[str]:
+        """所有目标的子任务按执行顺序展平后的列表"""
         return [s for g in self.goals for s in g.subtasks]
 
     def to_plan(self) -> Plan:
@@ -92,6 +99,7 @@ class TaskGraph:
                     {g.id: g.params for g in self.goals})
 
     def to_dict(self):
+        """转成可 JSON 序列化的字典"""
         return {"instruction": self.instruction, "source": self.source, "goals": [g.to_dict() for g in self.goals],
                 "subtasks": self.subtasks}
 
@@ -121,6 +129,7 @@ def _starts_with_verb(s: str) -> bool:
 
 
 def split_clauses(instruction: str) -> List[str]:
+    """把复合指令切成子句：按“然后 / 再 / 最后 / 并且 / ；/ 编号”等切分，引号里的内容不切"""
     masked, restore = mask_quotes((instruction or "").strip())
     masked = strip_tail(masked)
     masked = re.sub(r"(?<=\S)\s*([①②③④⑤⑥⑦⑧⑨⑩])", r"；\1", masked)   # “①打开A②关闭A”：编号前补分隔
@@ -181,6 +190,11 @@ def _app_keywords(name: Optional[str], app_resolver=None) -> List[str]:
 
 
 class Decomposer:
+    """复杂指令分解器（第6周）。
+
+    先把指令切成子句，每个子句用规则模板匹配成 Goal（带目标程序与后置条件）；模板不认识的子句交给 LLM
+    规划（mode="auto"），mode="rule" 只用模板，mode="llm" 全部交给 LLM。子句里的“它 / 这个程序”会沿用上一个目标的程序。
+    """
     MODES = ("auto", "rule", "llm")
 
     def __init__(self, rule: Optional[RulePlanner] = None, llm_plan: Optional[Callable[[str], List[str]]] = None,
@@ -196,10 +210,12 @@ class Decomposer:
 
     @property
     def app_resolver(self):
+        """规则规划器使用的程序名解析函数（名字 → AppManager 注册表键）"""
         return self.rule.app_resolver
 
     # ---- 单段匹配（带上下文） ----
     def match_clause(self, clause: str, ctx: dict) -> Optional[Goal]:
+        """用规则模板把一个子句匹配成 Goal；ctx 携带上一个目标的程序（处理“关闭它”这类指代），匹配不上返回 None"""
         c = strip_tail(clause)
         w = self.rule._w
         cur_app, cur_kw = ctx.get("app"), ctx.get("app_keywords") or []
@@ -295,6 +311,7 @@ class Decomposer:
 
     # ---- 整体拆解 ----
     def decompose(self, instruction: str) -> TaskGraph:
+        """把一条指令分解成 TaskGraph；规则优先，不认识的子句交给 LLM（auto 模式），全都不认识时整句交给 LLM"""
         text = (instruction or "").strip()
         if not text:
             return TaskGraph(text, [], "empty")

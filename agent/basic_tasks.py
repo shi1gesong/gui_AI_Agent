@@ -41,6 +41,7 @@ MESSAGE_TO, MESSAGE_TEXT = "张三", "今晚7点开会"
 
 @dataclass
 class BasicTask:
+    """一个预置测试任务：编号、名称、指令、检查器（客观判定成功）以及可选的准备 / 清理函数"""
     id: str
     name: str
     instruction: str
@@ -50,6 +51,7 @@ class BasicTask:
 
 
 class TaskContext:
+    """任务检查器与准备 / 清理函数共用的环境：窗口管理器、工作目录、模拟聊天日志路径"""
     def __init__(self, app_manager, work_dir: Path, chat_log: Path, sleep=time.sleep):
         self.apps = app_manager
         self.work_dir = Path(work_dir)
@@ -64,12 +66,14 @@ def _norm(s):
 
 # ---------------- 检查器 ----------------
 def check_browser_foreground(ctx: TaskContext):
+    """T1 检查器：前台窗口是不是浏览器"""
     title = ctx.apps.active_title()
     ok = any(_norm(k) in _norm(title) for k in BROWSER_TITLES)
     return ok, f"前台窗口标题「{title}」" + ("是浏览器" if ok else "不是浏览器")
 
 
 def make_check_search(query: str):
+    """生成 T2 检查器：某个浏览器窗口标题里含有搜索词（说明搜索结果页已打开）"""
     def check(ctx: TaskContext):
         titles = [w.title for w in ctx.apps.find_windows(BROWSER_TITLES)]
         hit = [t for t in titles if _norm(query) in _norm(t)]
@@ -78,11 +82,13 @@ def make_check_search(query: str):
 
 
 def check_file_window(ctx: TaskContext):
+    """T3 检查器：存在标题含测试文件名的窗口"""
     wins = ctx.apps.find_windows([ctx.demo_file.name, ctx.demo_file.stem])
     return bool(wins), (f"已打开窗口「{wins[0].title}」" if wins else f"没有标题含 {ctx.demo_file.name} 的窗口")
 
 
 def read_chat_log(path: Path):
+    """读取模拟聊天程序写的 JSONL 日志，跳过损坏的行；文件不存在返回空列表"""
     if not Path(path).exists():
         return []
     out = []
@@ -95,6 +101,7 @@ def read_chat_log(path: Path):
 
 
 def make_check_message(to: str, text: str):
+    """生成 T4 检查器：聊天日志里有一条发给 to、内容含 text 的发送记录"""
     def check(ctx: TaskContext):
         sends = [r for r in read_chat_log(ctx.chat_log) if r.get("event") == "send"]
         ok = any(r.get("to") == to and _norm(text) in _norm(r.get("text")) for r in sends)
@@ -104,30 +111,36 @@ def make_check_message(to: str, text: str):
 
 
 def check_calc_closed(ctx: TaskContext):
+    """T5 检查器：所有计算器窗口都已关闭"""
     left = [w.title for w in ctx.apps.find_windows(CALC_TITLES)]
     return not left, ("计算器窗口已全部关闭" if not left else f"仍有窗口: {left}")
 
 
 # ---------------- setup / teardown ----------------
 def setup_demo_file(ctx: TaskContext):
+    """T3 准备：在工作目录生成一个测试文本文件"""
     ctx.work_dir.mkdir(parents=True, exist_ok=True)
     ctx.demo_file.write_text("GUI Agent 第4周基础任务测试文件\n打开这个文件即表示 T3 成功。\n", encoding="utf-8-sig")
 
 
 def teardown_demo_file(ctx: TaskContext):
+    """T3 清理：关闭打开测试文件的窗口"""
     ctx.apps.close(ctx.demo_file.name)
 
 
 def setup_chat(ctx: TaskContext):
+    """T4 准备：清空模拟聊天日志，保证只检查本次运行发出的消息"""
     ctx.chat_log.parent.mkdir(parents=True, exist_ok=True)
     ctx.chat_log.write_text("", encoding="utf-8")
 
 
 def teardown_chat(ctx: TaskContext):
+    """T4 清理：关闭模拟聊天程序"""
     ctx.apps.close("模拟聊天")
 
 
 def setup_calc(ctx: TaskContext):
+    """T5 准备：先打开计算器（否则“关闭计算器”无从验证）"""
     r = ctx.apps.open("计算器")
     if not r.get("ok"):
         raise RuntimeError(f"测试准备失败，无法打开计算器: {r.get('error')}")
@@ -135,6 +148,7 @@ def setup_calc(ctx: TaskContext):
 
 
 def build_tasks(work_dir: Optional[Path] = None):
+    """构造第4周 5 个基础任务 T1~T5（打开浏览器 / 搜索 / 打开文件 / 发消息 / 关闭应用）"""
     demo = (Path(work_dir) if work_dir else Path(tempfile.gettempdir()) / "gui_agent_week4") / DEMO_FILE_NAME
     return [
         BasicTask("T1", "打开浏览器", "打开浏览器", check_browser_foreground),
@@ -147,6 +161,7 @@ def build_tasks(work_dir: Optional[Path] = None):
 
 
 def run_task(agent, task: BasicTask, ctx: TaskContext) -> dict:
+    """运行一个任务：准备 → agent.run(指令, 检查器) → 清理；准备失败时直接记失败，不执行"""
     setup_error = None
     if task.setup:
         try:
@@ -168,6 +183,7 @@ def run_task(agent, task: BasicTask, ctx: TaskContext) -> dict:
 
 
 def summarize(results):
+    """把每次运行的结果字典压平成 CSV 行（成功、步数、LLM 调用次数、耗时、错误…）"""
     rows = []
     for r in results:
         steps = r.get("steps", [])
@@ -185,6 +201,7 @@ def summarize(results):
 
 
 def write_report(rows, out_dir: Path, meta: dict):
+    """写出 results.csv 与按任务汇总的 summary.md（成功率、平均耗时）"""
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "results.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()) if rows else ["task_id"])
@@ -211,6 +228,7 @@ def write_report(rows, out_dir: Path, meta: dict):
 
 
 def main(argv=None):
+    """命令行入口：python -m agent.basic_tasks [--only T1,T4] [--repeat 3] [--engine v1|v2]"""
     from agent.factory import AgentConfig, build_agent
 
     ap = argparse.ArgumentParser(description="第4周 5 个基础任务批量测试（会真实操作鼠标键盘）")

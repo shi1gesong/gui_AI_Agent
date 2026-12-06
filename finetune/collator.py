@@ -19,6 +19,7 @@ IGNORE_INDEX = -100
 
 
 def load_image(path, max_side: Optional[int] = None):
+    """读取图片并转 RGB；指定 max_side 时把长边缩到该值以内"""
     from PIL import Image
     img = Image.open(path).convert("RGB")
     if max_side and max(img.size) > max_side:
@@ -28,6 +29,7 @@ def load_image(path, max_side: Optional[int] = None):
 
 
 def prompt_text(processor, sample: dict, variant: str = DEFAULT_VARIANT) -> str:
+    """用处理器的对话模板生成某个样本的提示词文本（不含答案）"""
     msgs = build_messages(sample.get("instruction", ""), sample.get("sub_task"), variant)
     return processor.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
 
@@ -39,6 +41,7 @@ def end_text(processor) -> str:
 
 
 class SFTCollator:
+    """监督微调的批处理器：图片 + 提示词 + 目标动作 → 模型输入；只对答案部分计算损失（提示部分标签为 -100）"""
     def __init__(self, processor, variant: str = DEFAULT_VARIANT, max_length: int = 2048,
                  image_loader=load_image, max_side: Optional[int] = None):
         self.processor = processor
@@ -55,6 +58,7 @@ class SFTCollator:
         self.pad_id = int(pad)
 
     def encode_one(self, sample: dict) -> Dict:
+        """编码单个样本，返回 input_ids / attention_mask / labels / 图像张量"""
         import torch
         if not sample.get("target"):
             raise ValueError(f"样本 {sample.get('id')} 没有 target")
@@ -102,4 +106,5 @@ class SFTCollator:
 
 
 def sample_exists(sample: dict) -> bool:
+    """样本的截图文件是否存在"""
     return bool(sample.get("image")) and Path(sample["image"]).exists()

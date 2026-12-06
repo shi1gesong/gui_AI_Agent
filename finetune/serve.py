@@ -26,6 +26,7 @@ MAX_BODY = 32 * 1024 * 1024
 
 
 def decode_image(b64: str):
+    """把 base64（可带 data: 前缀）解码成 PIL 图片"""
     from PIL import Image
     if not isinstance(b64, str) or not b64:
         raise ValueError("缺少 image_b64")
@@ -42,6 +43,7 @@ def decode_image(b64: str):
 
 
 def make_handler(actor, lock: Optional[threading.Lock] = None):
+    """生成 HTTP 处理类：GET /health 返回模型信息，POST /act 输入截图返回动作；推理加锁串行"""
     lock = lock or threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -95,10 +97,12 @@ def make_handler(actor, lock: Optional[threading.Lock] = None):
 
 
 def make_server(actor, host: str = "127.0.0.1", port: int = 8765) -> HTTPServer:
+    """创建 VLM 动作 HTTP 服务（默认 127.0.0.1:8765）"""
     return HTTPServer((host, port), make_handler(actor))
 
 
 def main(argv=None):
+    """命令行入口：python -m finetune.serve [--adapter 目录] [--host 0.0.0.0] [--port 8765]"""
     ap = argparse.ArgumentParser(description="VLM 动作 HTTP 服务")
     ap.add_argument("--model", default=None)
     ap.add_argument("--adapter", default=None, help="LoRA 适配器目录；不填为基座")

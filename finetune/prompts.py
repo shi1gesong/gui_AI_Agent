@@ -51,6 +51,7 @@ TEMPLATES: Dict[str, str] = {
 
 
 def build_prompt(instruction: str, sub_task: Optional[str] = None, variant: str = DEFAULT_VARIANT) -> str:
+    """按提示词版本生成提示文字（指令 + 可选子任务）；未知版本抛 ValueError"""
     if variant not in TEMPLATES:
         raise ValueError(f"未知提示词版本 {variant!r}，可选 {sorted(TEMPLATES)}")
     instruction = (instruction or "").strip()

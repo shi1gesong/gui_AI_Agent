@@ -215,12 +215,15 @@ class SubtaskIntent:
 
     @property
     def open_is_file(self) -> bool:
+        """要打开的目标是不是文件（带扩展名，或子任务里写了“文件”）"""
         return bool(self.open_target and (_FILE_TARGET_RE.search(self.open_target) or "文件" in self.subtask))
 
     def open_aliases(self) -> List[str]:
+        """要打开的目标的所有别名（如“浏览器”→ Edge / Chrome …），用于校验 open_app 动作"""
         return _aliases(self.open_target)
 
     def close_aliases(self) -> List[str]:
+        """要关闭的目标的所有别名，用于校验 close_app 动作"""
         return _aliases(self.close_target)
 
 
