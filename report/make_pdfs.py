@@ -20,6 +20,7 @@ REPO_URL = "https://github.com/shi1gesong/gui_AI_Agent/blob/main/"
 
 # (输出文件名, 组成该 PDF 的 Markdown 列表, 本周新增测试数, 周次)
 JOBS = [
+    ("第4-8周综合报告.pdf", ["week4-8_综合报告.md"], 1887, "4~8"),
     ("第4周实验报告.pdf", ["week4_README.md", "week4_基础任务测试报告.md"], 469, 4),
     ("第5周实验报告.pdf", ["week5_README.md", "week5_微调效果对比报告.md"], 285, 5),
     ("第6周实验报告.pdf", ["week6_README.md", "week6_鲁棒性测试报告.md"], 538, 6),
@@ -86,11 +87,19 @@ def _fix_links(html: str, md_path: Path) -> str:
         rel = (base / path).resolve().relative_to(REPORT_DIR.parent).as_posix()
         return f'href="{REPO_URL}{rel}{"#" + frag if frag else ""}"'
 
+    def short_cell(m):
+        # 很短的单元格（如“第4周”“L1”）不折行，避免窄列被挤成一字一行
+        text = re.sub(r"<[^>]+>", "", m.group(2))
+        if len(text.strip()) <= 6:
+            return f'<{m.group(1)} style="white-space:nowrap">{m.group(2)}</{m.group(1)}>'
+        return m.group(0)
+
+    html = re.sub(r"<(td|th)>(.*?)</\1>", short_cell, html, flags=re.S)
     html = re.sub(r'src="([^"]+)"', img, html)
     return re.sub(r'href="([^"]+)"', link, html)
 
 
-def build_html(md_files, new_tests: int, week: int) -> str:
+def build_html(md_files, new_tests: int, week) -> str:
     """拼出一份完整的 HTML：信息框 + 各 Markdown 正文。"""
     banner = (
         f'<div class="banner"><b>第{week}周新增测试用例：{new_tests} 个</b>'
